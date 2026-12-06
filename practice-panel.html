@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Accounting Practice &amp; Evaluation Panel — Accountify AI</title>
+  <meta name="description" content="Practice accounting problems across 13 subjects with AI step-by-step marking, mistake analysis, valid alternatives, and full solutions.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending" data-allow-guest="true">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div id="practiceAuthNotice" class="form-feedback" role="status" aria-live="polite"></div>
+
+        <div class="ai-module-grid fade-in">
+          <!-- Left Input Panel -->
+          <section class="card" aria-label="Practice Question and Answer Submission">
+            <div class="panel-header">
+              <div>
+                <h1 class="panel-title" style="font-size:20px;">AI Accounting Practice &amp; Answer Evaluator</h1>
+                <p class="text-dim" style="font-size:12.5px;">Evaluates methods, formulas, Dr/Cr entries, working steps &amp; step-marking rubrics</p>
+              </div>
+              <div class="lang-selector" role="group" aria-label="Evaluation Language">
+                <button type="button" class="lang-btn active" data-practice-lang="en" aria-pressed="true">EN</button>
+                <button type="button" class="lang-btn" data-practice-lang="ta" aria-pressed="false">தமிழ்</button>
+              </div>
+            </div>
+
+            <form id="practiceForm" novalidate>
+              <div class="grid-2" style="gap:12px;">
+                <div class="form-group">
+                  <label for="practiceSubjectSelect" class="form-label">Subject</label>
+                  <select id="practiceSubjectSelect" class="form-control"></select>
+                </div>
+
+                <div class="form-group">
+                  <label for="practiceChapterSelect" class="form-label">Chapter / Topic</label>
+                  <select id="practiceChapterSelect" class="form-control"></select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                  <label for="practiceQuestionInput" class="form-label" style="margin-bottom:0;">Accounting Question</label>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <label for="practiceMaxMarksSelect" class="text-dim" style="font-size:12px;">Max Marks:</label>
+                    <select id="practiceMaxMarksSelect" class="form-control" style="width:90px; padding:5px 8px; min-height:auto; font-size:12.5px;">
+                      <option value="2">2</option>
+                      <option value="5">5</option>
+                      <option value="10" selected>10</option>
+                      <option value="15">15</option>
+                      <option value="20">20</option>
+                    </select>
+                  </div>
+                </div>
+                <textarea
+                  id="practiceQuestionInput"
+                  class="form-control"
+                  rows="4"
+                  placeholder="Select a practice question chip below or type any accounting problem..."
+                  required
+                ></textarea>
+              </div>
+
+              <div class="form-group" style="margin-bottom:12px;">
+                <span class="form-label" style="font-size:12px; color:var(--text-muted);">Quick Practice Questions for Selected Subject</span>
+                <div id="practiceSampleBar" style="display:flex; flex-wrap:wrap; gap:7px;"></div>
+              </div>
+
+              <div class="form-group">
+                <label for="practiceAnswerInput" class="form-label">Your Full Answer &amp; Working Notes (Step-by-Step)</label>
+                <textarea
+                  id="practiceAnswerInput"
+                  class="form-control"
+                  rows="7"
+                  placeholder="Write your formula, journal entries (Dr./Cr.), working steps, and final numerical answer. Note: Final answers alone without working notes will not earn full marks."
+                  required
+                ></textarea>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                <button type="submit" id="practiceSubmitBtn" class="btn btn-primary">
+                  <span>Check Answer (AI Marking)</span>
+                </button>
+                <button type="button" id="practiceClearBtn" class="btn btn-ghost">Clear Form</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Right Evaluation Result Panel -->
+          <section class="card" aria-label="AI Step-Marking Evaluation Report" aria-live="polite">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Step-by-Step Evaluation &amp; Marking Report</h2>
+                <p class="text-dim" style="font-size:12.5px;">Evaluates method, formula, arithmetic, missing steps &amp; valid alternatives</p>
+              </div>
+            </div>
+            <div id="practiceResultArea">
+              <div style="padding:32px 18px; border-radius:10px; background:rgba(5,9,20,0.55); border:1px solid var(--border-subtle); text-align:center;">
+                <p class="text-secondary" style="font-size:14px;">
+                  Select a Subject and Chapter on the left, enter your worked accounting solution, and click <strong>Check Answer (AI Marking)</strong>.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Saved Practice History -->
+        <section class="card fade-in" style="margin-top:20px;" aria-label="Recent AI Practice Attempts">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">My Recent Practice Attempts</h2>
+              <p class="text-dim" style="font-size:12.5px;">Click any saved attempt to reload its complete AI evaluation feedback</p>
+            </div>
+            <a href="dashboard.html" class="btn btn-secondary btn-sm">View Full Student Analytics →</a>
+          </div>
+          <div id="practiceHistoryList"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/library-data.js"></script>
+  <script src="js/formulas-data.js"></script>
+  <script src="js/curriculum-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ai-renderer.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/practice-panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accountify AI — Learn Accounting. Practice Accounting. Master Finance.</title>
+  <meta name="description" content="Accountify AI is an educational bilingual platform featuring 13 accounting subjects, 19 formula methods, verified Tamil & English videos, open textbooks, and AI step-marking practice.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <!-- Navigation Header -->
+  <header class="site-header">
+    <div class="container navbar">
+      <a href="index.html" class="brand-link" aria-label="Accountify AI Home">
+        <img src="assets/images/logo-mark.svg" alt="Accountify AI Logo" class="brand-logo" width="34" height="34">
+        <span class="brand-text">
+          <span class="brand-name">Accountify AI</span>
+          <span class="brand-sub">Commerce Learning Platform</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="subjects.html">13 Subjects</a>
+        <a href="books.html">Books &amp; PDFs</a>
+        <a href="videos.html">Videos</a>
+        <a href="practice-panel.html">AI Practice</a>
+        <a href="dashboard.html">Student Dashboard</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-selector" role="group" aria-label="Language Switcher">
+          <button type="button" class="lang-btn active" data-public-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-public-lang="ta">தமிழ்</button>
+        </div>
+        <a href="login.html" class="btn btn-ghost" data-i18n="nav.login">Login</a>
+        <a href="register.html" class="btn btn-primary" data-i18n="nav.get_started">Get Started</a>
+      </div>
+
+      <button
+        type="button"
+        id="publicMobileMenuBtn"
+        class="btn-icon mobile-menu-btn"
+        aria-label="Open mobile navigation menu"
+        aria-expanded="false"
+        aria-controls="publicMobileDrawer"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="18" x2="20" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div id="publicMobileDrawer" class="mobile-drawer" role="region" aria-label="Mobile Navigation">
+      <div class="mobile-drawer-links">
+        <a href="#features">Features</a>
+        <a href="#subjects">Subjects</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#why-choose">Why Accountify</a>
+        <a href="subjects.html">13 Subjects</a>
+        <a href="books.html">Books &amp; PDFs</a>
+        <a href="notes.html">Smart Notes</a>
+        <a href="formulas.html">19 Formula Methods</a>
+        <a href="videos.html">Videos</a>
+        <a href="practice-panel.html">AI Practice Panel</a>
+        <a href="mock-tests.html">Mock Tests</a>
+        <a href="accounting-lab.html">Accounting Lab</a>
+        <a href="tutor.html">AI Tutor</a>
+        <a href="solver.html">Problem Solver</a>
+        <a href="question-scanner.html">Question Scanner</a>
+        <a href="error-detective.html">Error Detective</a>
+        <a href="dashboard.html">Student Dashboard</a>
+        <a href="admin-login.html">Admin Login</a>
+      </div>
+      <div class="mobile-drawer-actions">
+        <a href="login.html" class="btn btn-secondary btn-block">Student Login</a>
+        <a href="register.html" class="btn btn-primary btn-block">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="fade-in">
+          <div class="hero-eyebrow">
+            <span class="badge badge-blue">
+              <span class="pulse-dot"></span>
+              Built for College Commerce Students (1st–Final Year)
+            </span>
+          </div>
+          <h1 class="hero-title text-gradient">
+            Master Every Accountancy Subject with Clarity.
+          </h1>
+          <p class="hero-tagline">
+            "Learn Accounting. Practice Accounting. Master Finance."
+          </p>
+          <p class="hero-description">
+            Built for <strong>11th &amp; 12th School Students</strong>, <strong>College Commerce Students (B.Com, BBA, B.Com CA, M.Com)</strong>, and <strong>Accounting Professionals</strong>. Study bilingual notes, master formulas, watch English &amp; தமிழ் videos, practice in the 10-tool Accounting Lab, and write timed mock exams.
+          </p>
+
+          <div class="hero-cta-group">
+            <a href="register.html" class="btn btn-primary btn-lg">
+              <span>Get Started</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </a>
+            <a href="#features" class="btn btn-secondary btn-lg">
+              <span>Explore Features</span>
+            </a>
+            <a href="tutor.html" class="btn btn-ghost btn-lg">
+              <span>Preview AI Tutor</span>
+            </a>
+          </div>
+
+          <div class="hero-highlights">
+            <div class="hero-stat">
+              <strong>3 Learner Tracks</strong>
+              <span>School • College • Professionals</span>
+            </div>
+            <div class="hero-stat">
+              <strong>English &amp; தமிழ்</strong>
+              <span>Full Bilingual Platform</span>
+            </div>
+            <div class="hero-stat">
+              <strong>10 Lab Tools</strong>
+              <span>Journal, Ledger, BRS &amp; Ratios</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Product Showcase Preview Card -->
+        <div class="preview-window fade-in" aria-label="Accountify AI Tutor Sample Preview">
+          <div class="preview-topbar">
+            <div class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <span style="font-size:12px; color:var(--text-secondary); font-weight:600;">Accountify Tutor • Sample Preview</span>
+            <span class="badge badge-blue" style="font-size:11px; padding:2px 8px;">EN + தமிழ்</span>
+          </div>
+
+          <div class="preview-body">
+            <div class="preview-prompt-box">
+              <div class="preview-prompt-label">
+                <span>Financial Accounting • Student Prompt</span>
+                <span>Year 1</span>
+              </div>
+              <div class="preview-prompt-text">
+                Pass journal entry: Purchased goods worth Rs. 40,000 at 10% trade discount and settled immediately with 2% cash discount.
+              </div>
+            </div>
+
+            <div class="preview-answer-box">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:13px; color:var(--accent-bright);">Structured Accounting Solution</strong>
+                <span class="badge badge-green" style="font-size:10.5px; padding:2px 7px;">Tallied</span>
+              </div>
+              <p style="font-size:12.5px; color:var(--text-secondary);">
+                Trade discount (Rs. 4,000) is deducted directly; 2% cash discount (Rs. 720) applies on Rs. 36,000.
+              </p>
+
+              <div class="ledger-table-wrap">
+                <table class="ledger-table">
+                  <thead>
+                    <tr>
+                      <th>Particulars</th>
+                      <th class="num">Dr. (Rs.)</th>
+                      <th class="num">Cr. (Rs.)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Purchases A/c Dr.</td>
+                      <td class="num">36,000</td>
+                      <td class="num">—</td>
+                    </tr>
+                    <tr>
+                      <td class="indent">To Cash A/c</td>
+                      <td class="num">—</td>
+                      <td class="num">35,280</td>
+                    </tr>
+                    <tr>
+                      <td class="indent">To Discount Received A/c</td>
+                      <td class="num">—</td>
+                      <td class="num">720</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="preview-tamil-note">
+                <strong>தமிழ் விளக்கம்:</strong> வணிகத் தள்ளுபடி (10%) கணக்குப் புத்தகத்தில் தனியாகப் பதிவு செய்யப்படாது; ரொக்கத் தள்ளுபடி (Rs. 720) வரவு வைக்கப்படும்.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Platform Features -->
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-header center">
+          <span class="badge badge-blue">Platform Features</span>
+          <h2 class="section-title">Everything a Commerce Student Needs in One Workspace</h2>
+          <p class="section-subtitle">
+            Designed around university syllabi, double-entry formats, and step-by-step problem clarity—not generic text walls.
+          </p>
+        </div>
+
+        <div id="landingFeaturesGrid" class="grid-3">
+          <!-- Populated cleanly with icons by inline script or static markup -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Accounting Subject Categories -->
+    <section id="subjects" class="section">
+      <div class="container">
+        <div class="section-header" style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:20px; max-width:none;">
+          <div style="max-width:620px;">
+            <span class="badge badge-indigo">Curriculum Coverage</span>
+            <h2 class="section-title">8 Core Accountancy Subjects</h2>
+            <p class="section-subtitle">
+              Structured pathways from first-year foundational bookkeeping to final-year corporate finance, taxation, and auditing.
+            </p>
+          </div>
+          <a href="subjects.html" class="btn btn-secondary">
+            <span>Open Full Subject Catalog</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </a>
+        </div>
+
+        <div id="landingSubjectsGrid" class="grid-4"></div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how-it-works" class="section section-alt">
+      <div class="container">
+        <div class="section-header center">
+          <span class="badge badge-blue">Workflow</span>
+          <h2 class="section-title">How Accountify AI Works</h2>
+          <p class="section-subtitle">
+            Go from confused about an adjustment entry to exam-ready in four focused steps.
+          </p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="card step-card">
+            <span class="step-number">STEP 01</span>
+            <h3 class="card-title">Choose Your Subject &amp; Year</h3>
+            <p class="card-desc">Select from 1st Year, 2nd Year, or Final Year commerce subjects aligned to semester units.</p>
+          </article>
+          <article class="card step-card">
+            <span class="step-number">STEP 02</span>
+            <h3 class="card-title">Type or Upload a Question</h3>
+            <p class="card-desc">Enter your journal entry, ratio sum, or upload a photo of a textbook problem in the tutor UI.</p>
+          </article>
+          <article class="card step-card">
+            <span class="step-number">STEP 03</span>
+            <h3 class="card-title">Learn in English or தமிழ்</h3>
+            <p class="card-desc">Switch seamlessly between English and Tamil explanations with formatted Dr/Cr tables and formulas.</p>
+          </article>
+          <article class="card step-card">
+            <span class="step-number">STEP 04</span>
+            <h3 class="card-title">Track Semester Readiness</h3>
+            <p class="card-desc">Monitor completed lessons, daily study tasks, and topic mastery from your student dashboard.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Why Choose Accountify AI -->
+    <section id="why-choose" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge badge-green">Why Choose Accountify AI</span>
+          <h2 class="section-title">Purpose-Built for College Accountancy, Not Generic Chat</h2>
+          <p class="section-subtitle">
+            Every layout, table, and explanation mirrors what commerce lecturers and university examiners expect.
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <h3 class="card-title">Bilingual Clarity: English + தமிழ்</h3>
+            <p class="card-desc">
+              Many students understand core business logic faster in Tamil while writing exams in English. Accountify AI bridges both seamlessly with accurate commerce terminology.
+            </p>
+          </article>
+          <article class="card">
+            <h3 class="card-title">Proper Accounting Tables &amp; Working Notes</h3>
+            <p class="card-desc">
+              Journal entries, Depreciation comparisons, Cost Sheets, and GST ITC workings stay cleanly formatted in Debit/Credit columns instead of messy plain paragraphs.
+            </p>
+          </article>
+          <article class="card">
+            <h3 class="card-title">1st Year to Final Year Continuity</h3>
+            <p class="card-desc">
+              Grow from Golden Rules and Partnership Admission in Year 1 to Schedule III Corporate Accounts, Marginal Costing, Taxation, and Financial Management in Final Year.
+            </p>
+          </article>
+          <article class="card">
+            <h3 class="card-title">Transparent, Modular Architecture</h3>
+            <p class="card-desc">
+              Phase 1 delivers the full responsive frontend experience with realistic sample data—engineered cleanly for Phase 2 AI backend, OCR scanning, and test engines.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA Banner -->
+    <section class="section" style="padding-top: 10px;">
+      <div class="container">
+        <div class="cta-banner">
+          <div style="max-width: 600px;">
+            <span class="badge badge-blue" style="margin-bottom:10px;">Start Exploring</span>
+            <h2 style="font-size: clamp(22px, 2.8vw, 30px); font-weight: 750; letter-spacing: -0.02em; margin-bottom: 8px;">
+              Ready to Explore the Accountify AI Student Workspace?
+            </h2>
+            <p class="text-muted" style="font-size: 15px;">
+              Jump straight into the interactive Student Dashboard, browse all 8 subjects, or test the English &amp; Tamil AI Tutor preview.
+            </p>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:12px;">
+            <a href="dashboard.html" class="btn btn-primary btn-lg">Open Student Dashboard</a>
+            <a href="register.html" class="btn btn-secondary btn-lg">Create Student Account</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="index.html" class="brand-link" style="margin-bottom: 14px;">
+            <img src="assets/images/logo-mark.svg" alt="Accountify AI Logo" class="brand-logo" width="34" height="34">
+            <span class="brand-text">
+              <span class="brand-name">Accountify AI</span>
+              <span class="brand-sub">Learn Accounting. Practice Accounting. Master Finance.</span>
+            </span>
+          </a>
+          <p class="text-muted" style="font-size: 13.5px; max-width: 340px;">
+            An AI-powered accountancy learning platform prototype crafted for college students from first year to final year.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Platform</h3>
+          <div class="footer-links">
+            <a href="#features">Features</a>
+            <a href="#subjects">Subject Categories</a>
+            <a href="#how-it-works">How It Works</a>
+            <a href="#why-choose">Why Choose Us</a>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Learning Modules</h3>
+          <div class="footer-links">
+            <a href="subjects.html">13-Subject Library</a>
+            <a href="books.html">Open Books &amp; PDFs</a>
+            <a href="notes.html">Smart Notes Library</a>
+            <a href="formulas.html">19 Formula Methods</a>
+            <a href="videos.html">Video Learning Centre</a>
+            <a href="practice-panel.html">AI Practice Panel</a>
+            <a href="mock-tests.html">Practice &amp; Mock Tests</a>
+            <a href="accounting-lab.html">Practical Accounting Lab</a>
+            <a href="tutor.html">AI Accountancy Tutor</a>
+            <a href="solver.html">Accounting Problem Solver</a>
+            <a href="question-scanner.html">Smart Question Scanner</a>
+            <a href="error-detective.html">AI Error Detective</a>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Account</h3>
+          <div class="footer-links">
+            <a href="login.html">Student Login</a>
+            <a href="register.html">Create Account</a>
+            <a href="profile.html">My Profile</a>
+            <a href="admin-login.html">Admin Login</a>
+            <a href="pricing.html">Free &amp; Premium Plans</a>
+            <a href="exam-preparation.html">Exam Preparation</a>
+            <a href="forgot-password.html">Reset Password</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Accountify AI • Complete Bilingual Accountancy Education &amp; AI Practice Platform</span>
+        <span>Built with HTML5, CSS3, Vanilla JS, Supabase &amp; Multi-Provider AI</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/library-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    (function () {
+      const { getIcon, escapeHtml, initPublicNavbar } = window.AccountifyUI;
+      const i18n = window.AccountifyI18n;
+      const data = window.AccountifyData;
+
+      initPublicNavbar();
+
+      // Wire public EN / தமிழ் language toggle
+      const publicLangBtns = document.querySelectorAll('[data-public-lang]');
+      function syncPublicLangUi() {
+        const active = i18n ? i18n.getLanguage() : 'en';
+        publicLangBtns.forEach((b) => {
+          const isCur = b.getAttribute('data-public-lang') === active;
+          b.classList.toggle('active', isCur);
+          b.setAttribute('aria-pressed', String(isCur));
+        });
+        if (i18n) i18n.applyDomTranslations();
+      }
+      publicLangBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (i18n) {
+            i18n.setLanguage(btn.getAttribute('data-public-lang') || 'en', { persistToDb: false });
+            syncPublicLangUi();
+          }
+        });
+      });
+      syncPublicLangUi();
+
+      // Render 6 Platform Features
+      const featuresGrid = document.getElementById('landingFeaturesGrid');
+      if (featuresGrid) {
+        const features = [
+          {
+            title: 'Smart Notes (2/5/10/16 Marks)',
+            desc: 'Subject, chapter & topic notes including PDFs, handwritten sheets, important Q&A, and previous year questions.',
+            icon: 'file-text',
+            accent: ''
+          },
+          {
+            title: 'Accounting Formula Library',
+            desc: 'All 8 formula categories with variables, English & தமிழ் explanations, worked examples, and practice solvers.',
+            icon: 'sigma',
+            accent: 'icon-box-indigo'
+          },
+          {
+            title: 'Tamil & English Video Centre',
+            desc: 'Chapter-wise YouTube video playlists in English and தமிழ் with bookmarks and lesson completion tracking.',
+            icon: 'video',
+            accent: 'icon-box-green'
+          },
+          {
+            title: '10-Tool Practical Accounting Lab',
+            desc: 'Interactive Journal, Ledger, Trial Balance, Cash Book, Final Accounts, BRS, Depreciation & Ratio calculators.',
+            icon: 'calculator',
+            accent: 'icon-box-amber'
+          },
+          {
+            title: 'Timed Mock Tests & Evaluation',
+            desc: 'MCQ, True/False & Fill-in-the-Blank exams with countdown timer, automatic scoring, and bilingual explanations.',
+            icon: 'check-square',
+            accent: ''
+          },
+          {
+            title: 'Role-Based Admin CMS & RLS',
+            desc: 'Supabase Auth, PostgreSQL Row Level Security, Storage PDF uploads, and verified Free/Premium access control.',
+            icon: 'shield-check',
+            accent: 'icon-box-green'
+          }
+        ];
+
+        featuresGrid.innerHTML = features.map((f) => `
+          <article class="card card-interactive">
+            <span class="icon-box ${f.accent}">${getIcon(f.icon)}</span>
+            <h3 class="card-title">${escapeHtml(f.title)}</h3>
+            <p class="card-desc">${escapeHtml(f.desc)}</p>
+          </article>
+        `).join('');
+      }
+
+      // Render 8 Subject Categories
+      const subjectsGrid = document.getElementById('landingSubjectsGrid');
+      if (subjectsGrid && data) {
+        subjectsGrid.innerHTML = data.subjects.map((subj) => `
+          <article class="card card-interactive" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                <span class="icon-box ${subj.accent}" style="margin-bottom:0;">${getIcon(subj.icon)}</span>
+                <span class="badge badge-blue">${escapeHtml(subj.yearLabel)}</span>
+              </div>
+              <h3 class="card-title">${escapeHtml(subj.name)}</h3>
+              <p class="card-desc">${escapeHtml(subj.shortDesc)}</p>
+            </div>
+            <a href="subjects.html?subject=${encodeURIComponent(subj.id)}" class="btn btn-secondary btn-sm btn-block">
+              <span>Explore Subject</span>
+              ${getIcon('arrow-right')}
+            </a>
+          </article>
+        `).join('');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accounting Problem Solver — Accountify AI</title>
+  <meta name="description" content="Solve Journal, Ledger, Trial Balance, Final Accounts, BRS, Depreciation, Partnership, Cost, Ratio, and GST problems step by step.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div class="ai-module-grid fade-in">
+          <!-- Left Input Panel -->
+          <section class="card" aria-label="Accounting Problem Input">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Accounting Problem Solver</h2>
+                <p class="text-dim" style="font-size:12.5px;">Supports all 12 college &amp; professional accounting domains</p>
+              </div>
+              <div class="lang-selector" role="group" aria-label="Solution Language">
+                <button type="button" class="lang-btn active" data-solver-lang="en" aria-pressed="true">EN</button>
+                <button type="button" class="lang-btn" data-solver-lang="ta" aria-pressed="false">தமிழ்</button>
+              </div>
+            </div>
+
+            <form id="solverForm" novalidate>
+              <div class="form-group">
+                <label for="solverCategorySelect" class="form-label">Problem Category</label>
+                <select id="solverCategorySelect" class="form-control">
+                  <option value="Auto-Detect">Auto-Detect Domain</option>
+                  <option value="Journal Entries">1. Journal Entries</option>
+                  <option value="Ledger Accounts">2. Ledger Accounts</option>
+                  <option value="Trial Balance">3. Trial Balance</option>
+                  <option value="Trading Account">4. Trading Account</option>
+                  <option value="Profit and Loss Account">5. Profit and Loss Account</option>
+                  <option value="Balance Sheet">6. Balance Sheet</option>
+                  <option value="Bank Reconciliation Statement">7. Bank Reconciliation Statement (BRS)</option>
+                  <option value="Depreciation">8. Depreciation (SLM / WDV)</option>
+                  <option value="Partnership Accounting">9. Partnership Accounting</option>
+                  <option value="Cost Accounting">10. Cost Accounting</option>
+                  <option value="Financial Ratios">11. Financial Ratios</option>
+                  <option value="GST Calculations">12. GST Calculations</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="solverQuestionInput" class="form-label">Problem Statement</label>
+                <textarea
+                  id="solverQuestionInput"
+                  class="form-control"
+                  rows="7"
+                  placeholder="Enter full accounting details including opening balances, adjustments, dates, and rates..."
+                  required
+                ></textarea>
+              </div>
+
+              <div id="solverClarificationWrap" class="form-group hidden">
+                <label for="solverClarificationInput" class="form-label" style="color:#fde68a;">Provide Missing Information Requested by AI</label>
+                <textarea
+                  id="solverClarificationInput"
+                  class="form-control"
+                  rows="3"
+                  placeholder="Enter the missing figures, rates, or dates..."
+                ></textarea>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                <button type="submit" id="solverSubmitBtn" class="btn btn-primary">
+                  <span>Solve Step by Step</span>
+                </button>
+                <button type="button" id="solverClearBtn" class="btn btn-ghost">Reset</button>
+                <a href="question-scanner.html" class="btn btn-secondary">Scan Photo Instead</a>
+              </div>
+            </form>
+
+            <div>
+              <span class="form-label" style="font-size:12px; color:var(--text-muted);">Sample Problems</span>
+              <div id="solverSamplesBar" style="display:flex; flex-wrap:wrap; gap:7px;"></div>
+            </div>
+          </section>
+
+          <!-- Right Structured Output Panel -->
+          <section class="card" aria-label="Structured Accounting Solution" aria-live="polite">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">8-Section Structured Solution</h2>
+                <p class="text-dim" style="font-size:12.5px;">Analysis, Concept, Formula, Working, Table &amp; Programmatic Check</p>
+              </div>
+              <a id="solverFollowupLink" href="tutor.html" class="btn btn-sm btn-ghost hidden">Continue in AI Tutor →</a>
+            </div>
+            <div id="solverResultArea">
+              <div style="padding:28px 18px; border-radius:10px; background:rgba(5,9,20,0.55); border:1px solid var(--border-subtle); text-align:center;">
+                <p class="text-secondary" style="font-size:14px;">
+                  Select a category or click a sample problem, then click <strong>Solve Step by Step</strong> to generate a complete formatted solution.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ai-renderer.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/solver.js"></script>
+</body>
+</html>

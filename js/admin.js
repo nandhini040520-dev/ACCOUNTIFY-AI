@@ -1,0 +1,1436 @@
+/**
+ * Accountify AI — Role-Protected Admin Content Management & Analytics Dashboard
+ * Enforced strictly by profiles.role === 'admin' and PostgreSQL RLS is_admin().
+ * Features:
+ * - Platform Overview, AI Usage Stats & Database Activity
+ * - Registered Students Management, Login History, Practice Activity & Test Results
+ * - Books & Legal PDF Library Management (including Storage PDF uploads)
+ * - YouTube Video Management (Add, Edit, Delete, Toggle Free/Premium)
+ * - Notes, Formulas, Mock Tests, Subjects & Chapters Management
+ */
+
+import {
+  fetchSubjectsList,
+  fetchChaptersList,
+  fetchLessonsList,
+  fetchNotesList,
+  fetchFormulasList,
+  fetchVideosList,
+  fetchMockTestsList,
+  fetchStudyMaterialsList,
+  fetchUploadedFilesList,
+  adminCreateSubject,
+  adminDeleteSubject,
+  adminCreateChapter,
+  adminDeleteChapter,
+  adminSaveLesson,
+  adminDeleteLesson,
+  adminUploadNotePdf,
+  adminUploadEducationalFile,
+  adminDeleteUploadedFile,
+  getSignedStorageUrl,
+  adminSaveNote,
+  adminDeleteNote,
+  adminSaveFormula,
+  adminDeleteFormula,
+  adminSaveVideoFull,
+  adminDeleteVideo,
+  adminCreateMockTest,
+  adminDeleteMockTest,
+  adminAddQuestion,
+  adminTogglePremiumFlag,
+  adminSaveStudyMaterial,
+  adminDeleteStudyMaterial,
+  adminUpdateStudentProfile,
+  adminFetchAnalyticsSnapshot,
+  adminSeedCurriculumToSupabase,
+  subscribeToRealtimeChanges
+} from './content-service.js';
+import { isAdminUser } from './subscription.js';
+
+function initAdminCms() {
+  const ui = window.AccountifyUI;
+  const engine = window.AccountifyEngine;
+  if (!ui) return;
+
+  const tabsNav = document.getElementById('adminTabsNav');
+  const container = document.getElementById('adminSectionContainer');
+  const statusBanner = document.getElementById('adminStatusBanner');
+  const workspace = document.getElementById('adminWorkspace');
+  const deniedPanel = document.getElementById('adminAccessDenied');
+
+  const TABS = [
+    { key: 'overview', label: 'Analytics & AI Stats' },
+    { key: 'students', label: 'Students & Activity' },
+    { key: 'books', label: 'Books & PDFs' },
+    { key: 'videos', label: 'YouTube Videos' },
+    { key: 'notes', label: 'Notes' },
+    { key: 'formulas', label: 'Formulas' },
+    { key: 'tests', label: 'Mock Tests' },
+    { key: 'subjects', label: 'Subjects & Chapters' }
+  ];
+
+  let activeTab = 'overview';
+  let authContext = null;
+  let subjects = [];
+  let chapters = [];
+  let lessons = [];
+  let notes = [];
+  let formulas = [];
+  let videos = [];
+  let tests = [];
+  let books = [];
+  let uploadedFiles = [];
+  let realtimeCleanup = null;
+  let analytics = {
+    stats: {},
+    profiles: [],
+    logins: [],
+    practiceAttempts: [],
+    testAttempts: [],
+    aiUsage: [],
+    adminActivity: []
+  };
+  let editingVideoId = '';
+  let editingBookId = '';
+
+  function showStatus(type, msg) {
+    if (!statusBanner) return;
+    if (!msg) {
+      statusBanner.className = 'form-feedback';
+      statusBanner.textContent = '';
+      return;
+    }
+    statusBanner.className = `form-feedback visible ${type}`;
+    statusBanner.textContent = msg;
+  }
+
+  function isUuid(id) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ''));
+  }
+
+  function subjectOptionsHtml() {
+    return subjects.map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.name)}</option>`).join('');
+  }
+
+  function renderTabs() {
+    if (!tabsNav) return;
+    tabsNav.innerHTML = TABS.map(
+      (t) => `
+      <button type="button" class="lab-tab ${t.key === activeTab ? 'active' : ''}" data-admin-tab="${t.key}">
+        ${ui.escapeHtml(t.label)}
+      </button>
+    `
+    ).join('');
+
+    tabsNav.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.getAttribute('data-admin-tab');
+        renderTabs();
+        renderSection();
+      });
+    });
+  }
+
+  function renderOverviewAdmin() {
+    const st = analytics.stats || {};
+    const aiByType = {};
+    (analytics.aiUsage || []).forEach((u) => {
+      aiByType[u.request_type] = (aiByType[u.request_type] || 0) + 1;
+    });
+
+    const kpis = [
+      { label: 'Registered Students', value: st.total_students ?? analytics.profiles.length, sub: `${st.active_users_7d ?? 0} active in last 7 days` },
+      { label: 'Login Events', value: st.total_logins ?? analytics.logins.length, sub: 'Tracked in login_history' },
+      { label: 'Practice & Mock Tests', value: (st.total_practice_attempts || 0) + (st.total_test_attempts || 0), sub: `Avg Practice ${st.avg_practice_percentage ?? 0}% • Avg Test ${st.avg_test_percentage ?? 0}%` },
+      { label: 'AI Usage (Total / 24h)', value: `${st.total_ai_requests ?? analytics.aiUsage.length} / ${st.ai_requests_24h ?? 0}`, sub: `${books.length} books • ${notes.length} notes • ${videos.length} videos` }
+    ];
+
+    container.innerHTML = `
+      <section class="kpi-grid" style="margin-bottom:20px;">
+        ${kpis
+          .map(
+            (k) => `
+          <article class="kpi-card">
+            <span class="kpi-label">${ui.escapeHtml(k.label)}</span>
+            <div class="kpi-value">${ui.escapeHtml(String(k.value))}</div>
+            <div class="kpi-sub">${ui.escapeHtml(k.sub)}</div>
+          </article>
+        `
+          )
+          .join('')}
+      </section>
+
+      <div class="lab-split">
+        <div class="card">
+          <div class="panel-header">
+            <h2 class="panel-title">AI Usage Breakdown by Endpoint</h2>
+            <span class="badge badge-blue">Server Logged</span>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>AI Endpoint</th><th class="num">Requests</th></tr></thead>
+              <tbody>
+                ${Object.keys(aiByType).length
+                  ? Object.entries(aiByType)
+                      .map(([k, v]) => `<tr><td class="mono">${ui.escapeHtml(k)}</td><td class="num"><strong>${v}</strong></td></tr>`)
+                      .join('')
+                  : '<tr><td colspan="2" class="text-muted">No AI usage records logged yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:18px;">
+            <h3 class="panel-title" style="font-size:15px; margin-bottom:10px;">Database Content Inventory</h3>
+            <div class="grid-2" style="gap:10px;">
+              <div class="profile-meta-row"><span class="profile-meta-label">Subjects</span><strong>${subjects.length}</strong></div>
+              <div class="profile-meta-row"><span class="profile-meta-label">Study Notes &amp; PDFs</span><strong>${notes.length}</strong></div>
+              <div class="profile-meta-row"><span class="profile-meta-label">Books &amp; OER Materials</span><strong>${books.length}</strong></div>
+              <div class="profile-meta-row"><span class="profile-meta-label">YouTube Videos</span><strong>${videos.length}</strong></div>
+              <div class="profile-meta-row"><span class="profile-meta-label">Formulas</span><strong>${formulas.length}</strong></div>
+              <div class="profile-meta-row"><span class="profile-meta-label">Mock Tests</span><strong>${tests.length}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="panel-header" style="flex-wrap:wrap; gap:8px;">
+            <h2 class="panel-title">Database &amp; Admin Activity Overview</h2>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="syncCurriculumToDbBtn" class="btn btn-sm btn-primary">Sync Catalog to Supabase</button>
+              <button type="button" id="refreshAdminStatsBtn" class="btn btn-sm btn-secondary">Refresh</button>
+            </div>
+          </div>
+          <p class="text-muted" style="font-size:12.5px; margin-bottom:12px;">
+            Sync pushes all 13 subjects, chapters, 19 formulas, verified YouTube videos, open textbooks &amp; mock tests into PostgreSQL without duplicating existing records. Uploaded files: <strong>${uploadedFiles.length}</strong>.
+          </p>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Action</th><th>Summary</th><th>Time</th></tr></thead>
+              <tbody>
+                ${(analytics.adminActivity || []).length
+                  ? analytics.adminActivity
+                      .slice(0, 12)
+                      .map(
+                        (a) => `
+                    <tr>
+                      <td><span class="badge">${ui.escapeHtml(a.action_type)}</span></td>
+                      <td>${ui.escapeHtml(a.summary || a.target_table)}</td>
+                      <td class="text-muted" style="font-size:11.5px;">${new Date(a.created_at).toLocaleString()}</td>
+                    </tr>
+                  `
+                      )
+                      .join('')
+                  : '<tr><td colspan="3" class="text-muted">No admin audit logs recorded yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const refBtn = document.getElementById('refreshAdminStatsBtn');
+    if (refBtn) {
+      refBtn.addEventListener('click', async () => {
+        analytics = await adminFetchAnalyticsSnapshot(authContext);
+        showStatus('success', 'Analytics snapshot refreshed from Supabase.');
+        renderSection();
+      });
+    }
+
+    const syncBtn = document.getElementById('syncCurriculumToDbBtn');
+    if (syncBtn) {
+      syncBtn.addEventListener('click', async () => {
+        syncBtn.disabled = true;
+        syncBtn.textContent = 'Syncing to Supabase...';
+        try {
+          const res = await adminSeedCurriculumToSupabase(authContext);
+          const c = res.counts || {};
+          showStatus(
+            'success',
+            `Synced to Supabase: ${c.subjects || 0} subjects, ${c.chapters || 0} chapters, ${c.formulas || 0} formulas, ${c.videos || 0} videos, ${c.materials || 0} books, ${c.notes || 0} notes, ${c.tests || 0} tests!`
+          );
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err && err.message ? err.message : 'Curriculum sync failed.');
+        } finally {
+          syncBtn.disabled = false;
+          syncBtn.textContent = 'Sync Catalog to Supabase';
+        }
+      });
+    }
+  }
+
+  function renderStudentsAdmin() {
+    const profiles = analytics.profiles || [];
+    const logins = analytics.logins || [];
+    const practice = analytics.practiceAttempts || [];
+    const testRes = analytics.testAttempts || [];
+
+    container.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:20px;">
+        <div class="card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Registered Students &amp; Account Management (${profiles.length})</h2>
+              <p class="text-dim" style="font-size:12.5px;">Authorized admins can manage student tier or suspension status via RLS.</p>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Student</th><th>College / Dept / Sem</th><th>Role &amp; Plan</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${profiles.length
+                  ? profiles
+                      .map(
+                        (p) => `
+                    <tr>
+                      <td>
+                        <strong>${ui.escapeHtml(p.full_name || 'Student')}</strong>
+                        <div class="mono text-muted" style="font-size:11px;">${ui.escapeHtml(p.id)}</div>
+                      </td>
+                      <td>
+                        <div>${ui.escapeHtml(p.college_name || '—')}</div>
+                        <div class="text-muted" style="font-size:11.5px;">${ui.escapeHtml([p.degree, p.department, p.current_semester || p.academic_year].filter(Boolean).join(' • '))}</div>
+                      </td>
+                      <td>
+                        <span class="badge ${p.role === 'admin' ? 'badge-indigo' : 'badge-blue'}">${ui.escapeHtml(p.role)}</span>
+                        <span class="badge ${p.subscription_tier === 'premium' ? 'badge-amber' : ''}">${ui.escapeHtml(p.subscription_tier)}</span>
+                      </td>
+                      <td><span class="badge ${p.account_status === 'suspended' ? 'badge-amber' : 'badge-green'}">${ui.escapeHtml(p.account_status || 'active')}</span></td>
+                      <td>
+                        ${p.role !== 'admin'
+                          ? `<div style="display:flex; gap:6px; flex-wrap:wrap;">
+                               <button type="button" class="btn btn-sm btn-secondary" data-toggle-student-tier="${ui.escapeHtml(p.id)}:${ui.escapeHtml(p.subscription_tier)}">
+                                 ${p.subscription_tier === 'premium' ? 'Set Free' : 'Set Premium'}
+                               </button>
+                               <button type="button" class="btn btn-sm btn-ghost" data-toggle-student-status="${ui.escapeHtml(p.id)}:${ui.escapeHtml(p.account_status || 'active')}">
+                                 ${p.account_status === 'suspended' ? 'Activate' : 'Suspend'}
+                               </button>
+                             </div>`
+                          : '<span class="text-muted" style="font-size:12px;">Admin Protected</span>'}
+                      </td>
+                    </tr>
+                  `
+                      )
+                      .join('')
+                  : '<tr><td colspan="5" class="text-muted">No student profiles loaded yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lab-split">
+          <div class="card">
+            <h2 class="panel-title" style="margin-bottom:12px;">Recent Student Login History (${logins.length})</h2>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Email</th><th>Role</th><th>Logged In At</th></tr></thead>
+                <tbody>
+                  ${logins.length
+                    ? logins
+                        .slice(0, 20)
+                        .map(
+                          (l) => `
+                      <tr>
+                        <td>${ui.escapeHtml(l.user_email || l.user_id)}</td>
+                        <td><span class="badge">${ui.escapeHtml(l.role)}</span></td>
+                        <td class="text-muted" style="font-size:11.5px;">${new Date(l.logged_in_at).toLocaleString()}</td>
+                      </tr>
+                    `
+                        )
+                        .join('')
+                    : '<tr><td colspan="3" class="text-muted">No login events recorded yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="panel-title" style="margin-bottom:12px;">AI Practice Activity &amp; Mock Test Marks</h2>
+            <div class="data-table-wrap" style="margin-bottom:14px;">
+              <table class="data-table">
+                <thead><tr><th>AI Practice Subject</th><th>Marks</th><th>Time</th></tr></thead>
+                <tbody>
+                  ${practice.length
+                    ? practice
+                        .slice(0, 10)
+                        .map(
+                          (pa) => `
+                      <tr>
+                        <td><strong>${ui.escapeHtml(pa.subject_id || 'Accountancy')}</strong><div class="text-muted" style="font-size:11px;">${ui.escapeHtml(pa.question_text.slice(0, 50))}</div></td>
+                        <td><span class="badge badge-blue">${pa.marks_obtained}/${pa.max_marks} (${pa.percentage}%)</span></td>
+                        <td class="text-muted" style="font-size:11px;">${new Date(pa.created_at).toLocaleDateString()}</td>
+                      </tr>
+                    `
+                        )
+                        .join('')
+                    : '<tr><td colspan="3" class="text-muted">No AI practice submissions yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Mock Test</th><th>Score</th><th>Date</th></tr></thead>
+                <tbody>
+                  ${testRes.length
+                    ? testRes
+                        .slice(0, 10)
+                        .map(
+                          (tr) => `
+                      <tr>
+                        <td>${ui.escapeHtml(tr.test_title || tr.test_id)}</td>
+                        <td><span class="badge badge-green">${tr.score}/${tr.total_marks} (${tr.percentage}%)</span></td>
+                        <td class="text-muted" style="font-size:11px;">${new Date(tr.created_at).toLocaleDateString()}</td>
+                      </tr>
+                    `
+                        )
+                        .join('')
+                    : '<tr><td colspan="3" class="text-muted">No mock test submissions yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll('[data-toggle-student-tier]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [uid, cur] = btn.getAttribute('data-toggle-student-tier').split(':');
+        const nextTier = cur === 'premium' ? 'free' : 'premium';
+        const { data, error } = await adminUpdateStudentProfile(authContext, uid, {
+          subscription_tier: nextTier,
+          subscription_status: nextTier === 'premium' ? 'active' : 'inactive'
+        });
+        if (error) {
+          showStatus('error', error.message || 'Could not update student tier.');
+          return;
+        }
+        const idx = analytics.profiles.findIndex((p) => p.id === uid);
+        if (idx !== -1 && data) analytics.profiles[idx] = data;
+        showStatus('success', `Updated student tier to ${nextTier}.`);
+        renderSection();
+      });
+    });
+
+    container.querySelectorAll('[data-toggle-student-status]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [uid, cur] = btn.getAttribute('data-toggle-student-status').split(':');
+        const nextStatus = cur === 'suspended' ? 'active' : 'suspended';
+        const { data, error } = await adminUpdateStudentProfile(authContext, uid, { account_status: nextStatus });
+        if (error) {
+          showStatus('error', error.message || 'Could not update account status.');
+          return;
+        }
+        const idx = analytics.profiles.findIndex((p) => p.id === uid);
+        if (idx !== -1 && data) analytics.profiles[idx] = data;
+        showStatus('success', `Account status set to ${nextStatus}.`);
+        renderSection();
+      });
+    });
+  }
+
+  function renderBooksAdmin() {
+    const editingBook = books.find((b) => String(b.id) === String(editingBookId) && isUuid(b.id)) || null;
+    container.innerHTML = `
+      <div class="lab-split">
+        <form id="adminBookForm" class="card" novalidate>
+          <div class="panel-header">
+            <h2 class="panel-title">${editingBook ? 'Edit Book / PDF Resource' : 'Add Open-Source Book / Legal PDF'}</h2>
+            ${editingBook ? '<button type="button" id="cancelEditBookBtn" class="btn btn-sm btn-ghost">Cancel Edit</button>' : ''}
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="abSubject" class="form-label">Subject</label><select id="abSubject" class="form-control">${subjectOptionsHtml()}</select></div>
+            <div class="form-group">
+              <label for="abKind" class="form-label">Resource Kind</label>
+              <select id="abKind" class="form-control">
+                <option value="book">Open Textbook</option>
+                <option value="pdf">Educational PDF</option>
+                <option value="standard">Accounting Standards</option>
+                <option value="exam_guide">Exam Prep Guide</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label for="abTitle" class="form-label">Title</label><input type="text" id="abTitle" class="form-control" value="${ui.escapeHtml(editingBook ? editingBook.title : '')}" required></div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="abAuthor" class="form-label">Author(s)</label><input type="text" id="abAuthor" class="form-control" value="${ui.escapeHtml(editingBook ? editingBook.author : '')}" required></div>
+            <div class="form-group"><label for="abPublisher" class="form-label">Publisher / Source</label><input type="text" id="abPublisher" class="form-control" value="${ui.escapeHtml(editingBook ? editingBook.publisher_source : '')}" placeholder="e.g., OpenStax / ICAI BoS" required></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="abLang" class="form-label">Language</label>
+              <select id="abLang" class="form-control">
+                <option value="en">English</option>
+                <option value="ta">Tamil (தமிழ்)</option>
+                <option value="bilingual">Bilingual</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="abLicense" class="form-label">License / Permission</label><input type="text" id="abLicense" class="form-control" value="${ui.escapeHtml(editingBook ? editingBook.license_type : 'CC BY 4.0 Open Access')}"></div>
+          </div>
+          <div class="form-group"><label for="abReadUrl" class="form-label">Online Reading URL (https://)</label><input type="url" id="abReadUrl" class="form-control" value="${ui.escapeHtml(editingBook ? editingBook.online_read_url : '')}"></div>
+          <div class="form-group"><label for="abPdfUrl" class="form-label">Direct Legal PDF URL (optional)</label><input type="url" id="abPdfUrl" class="form-control" value="${ui.escapeHtml(editingBook ? editingBook.pdf_url : '')}"></div>
+          <div class="form-group"><label for="abPdfFile" class="form-label">Or Upload Educational PDF (Supabase Storage)</label><input type="file" id="abPdfFile" accept="application/pdf" class="form-control"></div>
+          <div class="form-group"><label for="abDesc" class="form-label">Short Description</label><textarea id="abDesc" class="form-control" rows="2">${ui.escapeHtml(editingBook ? editingBook.description_en : '')}</textarea></div>
+          <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="abPremium" ${editingBook && editingBook.is_premium ? 'checked' : ''}><span>Premium Resource</span></label></div>
+          <button type="submit" class="btn btn-primary">${editingBook ? 'Update Book / PDF' : 'Save Book / PDF to Library'}</button>
+        </form>
+
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div class="card">
+            <h2 class="panel-title" style="margin-bottom:14px;">Manage Books &amp; PDFs (${books.length})</h2>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Book / PDF</th><th>Source</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${books
+                    .map(
+                      (b) => `
+                    <tr>
+                      <td>
+                        <strong>${ui.escapeHtml(b.title)}</strong>
+                        <div class="text-muted" style="font-size:11.5px;">${ui.escapeHtml(b.author || '')} • ${ui.escapeHtml(b.subject_id || '')}</div>
+                      </td>
+                      <td><span class="badge">${ui.escapeHtml(b.publisher_source || b.license_type || 'OER')}</span></td>
+                      <td>
+                        <div style="display:flex; gap:6px;">
+                          <button type="button" class="btn btn-secondary btn-sm" data-edit-book="${ui.escapeHtml(b.id)}" ${isUuid(b.id) ? '' : 'disabled title="Catalog seed item — click Sync Catalog to Supabase first"'}>Edit</button>
+                          <button type="button" class="btn btn-ghost btn-sm" data-del-book="${ui.escapeHtml(b.id)}" ${isUuid(b.id) ? '' : 'disabled'}>Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="panel-title" style="margin-bottom:14px;">Supabase Storage Uploaded Files (${uploadedFiles.length})</h2>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead><tr><th>File</th><th>Bucket</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${uploadedFiles.length
+                    ? uploadedFiles
+                        .map(
+                          (f) => `
+                        <tr>
+                          <td>
+                            <strong>${ui.escapeHtml(f.original_filename)}</strong>
+                            <div class="text-muted" style="font-size:11px;">${Math.round(Number(f.file_size_bytes || 0) / 1024)} KB • ${ui.escapeHtml(f.mime_type)}</div>
+                          </td>
+                          <td><span class="badge badge-blue">${ui.escapeHtml(f.bucket_id)}</span></td>
+                          <td>
+                            <div style="display:flex; gap:6px;">
+                              <button type="button" class="btn btn-secondary btn-sm" data-dl-storage-file="${ui.escapeHtml(f.bucket_id)}:${ui.escapeHtml(f.storage_path)}">Download</button>
+                              <button type="button" class="btn btn-ghost btn-sm" data-del-storage-file="${ui.escapeHtml(f.id)}">Delete</button>
+                            </div>
+                          </td>
+                        </tr>
+                      `
+                        )
+                        .join('')
+                    : '<tr><td colspan="3" class="text-muted">No files uploaded to Supabase Storage yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (editingBook) {
+      document.getElementById('abSubject').value = editingBook.subject_id;
+      document.getElementById('abKind').value = editingBook.material_kind || 'book';
+      document.getElementById('abLang').value = editingBook.language || 'en';
+      const cancelBtn = document.getElementById('cancelEditBookBtn');
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          editingBookId = '';
+          renderSection();
+        });
+      }
+    }
+
+    document.getElementById('adminBookForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const isPremium = document.getElementById('abPremium').checked;
+        const subjVal = document.getElementById('abSubject').value;
+        const kindVal = document.getElementById('abKind').value;
+        const fileInp = document.getElementById('abPdfFile');
+        let storageBucket = editingBook ? editingBook.storage_bucket || 'books' : 'books';
+        let storagePath = editingBook ? editingBook.storage_path || '' : '';
+        if (fileInp.files && fileInp.files[0]) {
+          const up = await adminUploadEducationalFile(authContext, {
+            file: fileInp.files[0],
+            bucket: kindVal === 'book' ? 'books' : 'documents',
+            subjectId: subjVal,
+            materialKind: kindVal === 'book' ? 'book' : 'pdf',
+            isPremium
+          });
+          if (up.error) throw up.error;
+          storageBucket = up.bucket;
+          storagePath = up.path;
+          if (up.fileRecord) uploadedFiles.unshift(up.fileRecord);
+        }
+        const payload = {
+          subject_id: subjVal,
+          material_kind: kindVal,
+          title: document.getElementById('abTitle').value.trim(),
+          author: document.getElementById('abAuthor').value.trim(),
+          publisher_source: document.getElementById('abPublisher').value.trim(),
+          language: document.getElementById('abLang').value,
+          license_type: document.getElementById('abLicense').value.trim(),
+          online_read_url: document.getElementById('abReadUrl').value.trim(),
+          pdf_url: document.getElementById('abPdfUrl').value.trim(),
+          storage_bucket: storageBucket,
+          storage_path: storagePath,
+          description_en: document.getElementById('abDesc').value.trim(),
+          is_premium: isPremium
+        };
+        if (editingBook) payload.id = editingBook.id;
+
+        const { data, error } = await adminSaveStudyMaterial(authContext, payload);
+        if (error) throw error;
+        if (editingBook) {
+          const idx = books.findIndex((b) => b.id === data.id);
+          if (idx !== -1) books[idx] = data;
+          editingBookId = '';
+        } else {
+          books.unshift(data);
+        }
+        showStatus('success', 'Book / PDF resource saved!');
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to save book/PDF.');
+      }
+    });
+
+    container.querySelectorAll('[data-edit-book]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editingBookId = btn.getAttribute('data-edit-book');
+        renderSection();
+      });
+    });
+
+    container.querySelectorAll('[data-del-book]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-del-book');
+        const { error } = await adminDeleteStudyMaterial(authContext, id);
+        if (error) {
+          showStatus('error', error.message || 'Delete failed.');
+          return;
+        }
+        books = books.filter((b) => String(b.id) !== String(id));
+        showStatus('success', 'Material deleted.');
+        renderSection();
+      });
+    });
+
+    container.querySelectorAll('[data-dl-storage-file]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [bucket, ...rest] = btn.getAttribute('data-dl-storage-file').split(':');
+        const path = rest.join(':');
+        const res = await getSignedStorageUrl(path, bucket);
+        if (!res || !res.url) {
+          showStatus('error', (res && res.error) || 'Could not generate download link.');
+          return;
+        }
+        window.open(res.url, '_blank', 'noopener,noreferrer');
+      });
+    });
+
+    container.querySelectorAll('[data-del-storage-file]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-del-storage-file');
+        const row = uploadedFiles.find((f) => String(f.id) === String(id));
+        if (!row) return;
+        const { error } = await adminDeleteUploadedFile(authContext, row);
+        if (error) {
+          showStatus('error', error.message || 'Could not delete Storage file.');
+          return;
+        }
+        uploadedFiles = uploadedFiles.filter((f) => String(f.id) !== String(id));
+        showStatus('success', 'File deleted from Supabase Storage & metadata table.');
+        renderSection();
+      });
+    });
+  }
+
+  function renderNotesAdmin() {
+    container.innerHTML = `
+      <div class="lab-split">
+        <form id="adminNoteForm" class="card" novalidate>
+          <h2 class="panel-title" style="margin-bottom:14px;">Add Study Note / Upload PDF</h2>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="anSubject" class="form-label">Subject</label><select id="anSubject" class="form-control" required>${subjectOptionsHtml()}</select></div>
+            <div class="form-group">
+              <label for="anAudience" class="form-label">Target Audience</label>
+              <select id="anAudience" class="form-control">
+                <option value="school">School (11th &amp; 12th)</option>
+                <option value="college">College</option>
+                <option value="professional">Professionals</option>
+                <option value="all">All Audiences</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="anType" class="form-label">Material Type</label>
+              <select id="anType" class="form-control">
+                <option value="pdf">PDF Notes</option>
+                <option value="text">Text Notes</option>
+                <option value="handwritten">Handwritten Notes</option>
+                <option value="important">Important Questions</option>
+                <option value="pyq">Previous Year Questions</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="anMarks" class="form-label">Exam Answer Marks</label>
+              <select id="anMarks" class="form-control">
+                <option value="2">2 Marks</option>
+                <option value="5">5 Marks</option>
+                <option value="10">10 Marks</option>
+                <option value="16">16 Marks</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="anChapter" class="form-label">Chapter Name</label><input type="text" id="anChapter" class="form-control" required></div>
+            <div class="form-group"><label for="anUnit" class="form-label">Unit / Topic</label><input type="text" id="anUnit" class="form-control" required></div>
+          </div>
+          <div class="form-group"><label for="anTitleEn" class="form-label">Title (English)</label><input type="text" id="anTitleEn" class="form-control" required></div>
+          <div class="form-group"><label for="anTitleTa" class="form-label">Title (Tamil / தமிழ்)</label><input type="text" id="anTitleTa" class="form-control"></div>
+          <div class="form-group"><label for="anContentEn" class="form-label">Content / Answer (English)</label><textarea id="anContentEn" class="form-control" rows="3" required></textarea></div>
+          <div class="form-group"><label for="anContentTa" class="form-label">Content / Answer (Tamil)</label><textarea id="anContentTa" class="form-control" rows="3"></textarea></div>
+          <div class="form-group"><label for="anPdfFile" class="form-label">Upload PDF / Handwritten Scan</label><input type="file" id="anPdfFile" accept="application/pdf,image/*" class="form-control"></div>
+          <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="anPremium"><span>Mark as Premium Content</span></label></div>
+          <button type="submit" class="btn btn-primary">Save Study Note to Database</button>
+        </form>
+
+        <div class="card">
+          <h2 class="panel-title" style="margin-bottom:14px;">Manage Notes (${notes.length})</h2>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Title</th><th>Type</th><th>Access</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${notes
+                  .map(
+                    (n) => `
+                  <tr>
+                    <td><strong>${ui.escapeHtml(n.title)}</strong><div class="text-muted" style="font-size:11.5px;">${ui.escapeHtml(n.subject_id)} • ${n.marks_weightage || '-'}M</div></td>
+                    <td><span class="badge">${ui.escapeHtml(n.note_type)}</span></td>
+                    <td>
+                      <button type="button" class="btn btn-sm ${n.is_premium ? 'btn-secondary' : 'btn-ghost'}" data-toggle-premium="notes:${ui.escapeHtml(n.id)}:${n.is_premium}" ${isUuid(n.id) ? '' : 'disabled'}>
+                        ${n.is_premium ? 'Premium' : 'Free'}
+                      </button>
+                    </td>
+                    <td><button type="button" class="btn btn-ghost btn-sm" data-delete-item="notes:${ui.escapeHtml(n.id)}" ${isUuid(n.id) ? '' : 'disabled'}>Delete</button></td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('adminNoteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const isPremium = document.getElementById('anPremium').checked;
+        const fileInput = document.getElementById('anPdfFile');
+        let pdfPath = '';
+        if (fileInput.files && fileInput.files[0]) {
+          const uploadRes = await adminUploadNotePdf(authContext, fileInput.files[0], isPremium);
+          if (uploadRes.error) throw uploadRes.error;
+          pdfPath = uploadRes.path;
+        }
+        const { data, error } = await adminSaveNote(authContext, {
+          subject_id: document.getElementById('anSubject').value,
+          audience: document.getElementById('anAudience').value,
+          note_type: document.getElementById('anType').value,
+          marks_weightage: Number(document.getElementById('anMarks').value),
+          chapter_name: document.getElementById('anChapter').value.trim(),
+          unit_label: document.getElementById('anUnit').value.trim(),
+          topic: document.getElementById('anUnit').value.trim(),
+          title: document.getElementById('anTitleEn').value.trim(),
+          title_ta: document.getElementById('anTitleTa').value.trim(),
+          content_en: document.getElementById('anContentEn').value.trim(),
+          content_ta: document.getElementById('anContentTa').value.trim(),
+          pdf_path: pdfPath,
+          is_premium: isPremium
+        });
+        if (error) throw error;
+        notes.unshift(data);
+        showStatus('success', 'Study note saved to Supabase!');
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to save note.');
+      }
+    });
+  }
+
+  function renderFormulasAdmin() {
+    container.innerHTML = `
+      <div class="lab-split">
+        <form id="adminFormulaForm" class="card" novalidate>
+          <h2 class="panel-title" style="margin-bottom:14px;">Add Accounting Formula &amp; Solved Method</h2>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="afCat" class="form-label">Category</label>
+              <select id="afCat" class="form-control">
+                <option value="Basic Accounting">Basic Accounting</option>
+                <option value="Financial Accounting">Financial Accounting</option>
+                <option value="Cost Accounting">Cost Accounting</option>
+                <option value="Management Accounting">Management Accounting</option>
+                <option value="Financial Management">Financial Management</option>
+                <option value="Ratio Analysis">Ratio Analysis</option>
+                <option value="Depreciation">Depreciation</option>
+                <option value="GST & Taxation">GST &amp; Taxation</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="afAud" class="form-label">Audience</label>
+              <select id="afAud" class="form-control">
+                <option value="all">All Learners</option>
+                <option value="school">School</option>
+                <option value="college">College</option>
+                <option value="professional">Professionals</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label for="afNameEn" class="form-label">Formula Name (English)</label><input type="text" id="afNameEn" class="form-control" required></div>
+          <div class="form-group"><label for="afNameTa" class="form-label">Formula Name (Tamil)</label><input type="text" id="afNameTa" class="form-control"></div>
+          <div class="form-group"><label for="afExpr" class="form-label">Mathematical Formula</label><input type="text" id="afExpr" class="form-control mono" required></div>
+          <div class="form-group"><label for="afWhen" class="form-label">When to Use</label><input type="text" id="afWhen" class="form-control"></div>
+          <div class="form-group"><label for="afExpEn" class="form-label">Step-by-Step Explanation (English)</label><textarea id="afExpEn" class="form-control" rows="2" required></textarea></div>
+          <div class="form-group"><label for="afExpTa" class="form-label">Tamil Explanation</label><textarea id="afExpTa" class="form-control" rows="2"></textarea></div>
+          <div class="form-group"><label for="afEx" class="form-label">Simple &amp; Practical Solved Example</label><textarea id="afEx" class="form-control" rows="2" required></textarea></div>
+          <div class="form-group"><label for="afMistakes" class="form-label">Common Mistakes</label><input type="text" id="afMistakes" class="form-control"></div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="afPq" class="form-label">Practice Question</label><input type="text" id="afPq" class="form-control" required></div>
+            <div class="form-group"><label for="afPa" class="form-label">Final Numeric Answer</label><input type="number" step="any" id="afPa" class="form-control" required></div>
+          </div>
+          <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="afPremium"><span>Premium Formula</span></label></div>
+          <button type="submit" class="btn btn-primary">Save Formula</button>
+        </form>
+
+        <div class="card">
+          <h2 class="panel-title" style="margin-bottom:14px;">Manage Formulas (${formulas.length})</h2>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Formula</th><th>Category</th><th>Access</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${formulas
+                  .map(
+                    (f) => `
+                  <tr>
+                    <td><strong>${ui.escapeHtml(f.name_en)}</strong><div class="mono text-muted" style="font-size:11px;">${ui.escapeHtml(f.expression)}</div></td>
+                    <td><span class="badge">${ui.escapeHtml(f.category)}</span></td>
+                    <td>
+                      <button type="button" class="btn btn-sm ${f.is_premium ? 'btn-secondary' : 'btn-ghost'}" data-toggle-premium="formulas:${ui.escapeHtml(f.id)}:${f.is_premium}" ${isUuid(f.id) ? '' : 'disabled'}>
+                        ${f.is_premium ? 'Premium' : 'Free'}
+                      </button>
+                    </td>
+                    <td><button type="button" class="btn btn-ghost btn-sm" data-delete-item="formulas:${ui.escapeHtml(f.id)}" ${isUuid(f.id) ? '' : 'disabled'}>Delete</button></td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('adminFormulaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { data, error } = await adminSaveFormula(authContext, {
+          category: document.getElementById('afCat').value,
+          audience: document.getElementById('afAud').value,
+          name_en: document.getElementById('afNameEn').value.trim(),
+          name_ta: document.getElementById('afNameTa').value.trim(),
+          expression: document.getElementById('afExpr').value.trim(),
+          when_to_use_en: document.getElementById('afWhen').value.trim(),
+          common_mistakes_en: document.getElementById('afMistakes').value.trim(),
+          variables_json: [],
+          explanation_en: document.getElementById('afExpEn').value.trim(),
+          explanation_ta: document.getElementById('afExpTa').value.trim(),
+          worked_example: document.getElementById('afEx').value.trim(),
+          practice_question: document.getElementById('afPq').value.trim(),
+          practice_answer: Number(document.getElementById('afPa').value),
+          is_premium: document.getElementById('afPremium').checked
+        });
+        if (error) throw error;
+        formulas.unshift(data);
+        showStatus('success', 'Formula saved to Supabase!');
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to save formula.');
+      }
+    });
+  }
+
+  function renderVideosAdmin() {
+    const editingVideo = videos.find((v) => String(v.id) === String(editingVideoId) && isUuid(v.id)) || null;
+    container.innerHTML = `
+      <div class="lab-split">
+        <form id="adminVideoForm" class="card" novalidate>
+          <div class="panel-header">
+            <h2 class="panel-title">${editingVideo ? 'Edit YouTube Video Lesson' : 'Add YouTube Video Lesson'}</h2>
+            ${editingVideo ? '<button type="button" id="cancelEditVideoBtn" class="btn btn-sm btn-ghost">Cancel Edit</button>' : ''}
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="avSubject" class="form-label">Subject</label><select id="avSubject" class="form-control">${subjectOptionsHtml()}</select></div>
+            <div class="form-group"><label for="avLang" class="form-label">Language</label><select id="avLang" class="form-control"><option value="en">English</option><option value="ta">Tamil (தமிழ்)</option></select></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="avLevel" class="form-label">Difficulty Level</label><select id="avLevel" class="form-control"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
+            <div class="form-group"><label for="avCat" class="form-label">Video Category</label><select id="avCat" class="form-control"><option value="concept">Concept Lesson</option><option value="formula">Formula Explanation</option><option value="problem">Problem Solving</option><option value="practical">Practical / Tally</option><option value="gst">GST &amp; Taxation</option><option value="exam">Exam Preparation</option></select></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="avChapter" class="form-label">Chapter / Unit</label><input type="text" id="avChapter" class="form-control" value="${ui.escapeHtml(editingVideo ? editingVideo.chapter_name : '')}" required></div>
+            <div class="form-group"><label for="avChannel" class="form-label">Channel Name</label><input type="text" id="avChannel" class="form-control" value="${ui.escapeHtml(editingVideo ? editingVideo.channel_name || '' : '')}" placeholder="e.g., Kauserwise Tamil"></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="avPlaylist" class="form-label">Playlist Name</label><input type="text" id="avPlaylist" class="form-control" value="${ui.escapeHtml(editingVideo ? editingVideo.playlist_name : '')}" required></div>
+            <div class="form-group"><label for="avPlaylistUrl" class="form-label">Playlist URL (optional)</label><input type="url" id="avPlaylistUrl" class="form-control" value="${ui.escapeHtml(editingVideo ? editingVideo.playlist_url || '' : '')}" placeholder="https://www.youtube.com/playlist?list=..."></div>
+          </div>
+          <div class="form-group"><label for="avTitle" class="form-label">Video Title</label><input type="text" id="avTitle" class="form-control" value="${ui.escapeHtml(editingVideo ? editingVideo.title : '')}" required></div>
+          <div class="form-group"><label for="avUrl" class="form-label">YouTube URL (watch, youtu.be, or embed)</label><input type="url" id="avUrl" class="form-control" value="${ui.escapeHtml(editingVideo ? editingVideo.youtube_url : '')}" placeholder="https://www.youtube.com/watch?v=..." required></div>
+          <div class="form-group"><label for="avDesc" class="form-label">Description</label><textarea id="avDesc" class="form-control" rows="2">${ui.escapeHtml(editingVideo ? editingVideo.description : '')}</textarea></div>
+          <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="avPremium" ${editingVideo && editingVideo.is_premium ? 'checked' : ''}><span>Premium Video Course</span></label></div>
+          <button type="submit" class="btn btn-primary">${editingVideo ? 'Update Video Lesson' : 'Add Video Lesson'}</button>
+        </form>
+
+        <div class="card">
+          <h2 class="panel-title" style="margin-bottom:14px;">Manage Videos (${videos.length})</h2>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Title</th><th>Lang</th><th>Access</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${videos
+                  .map(
+                    (v) => `
+                  <tr>
+                    <td><strong>${ui.escapeHtml(v.title)}</strong><div class="text-muted" style="font-size:11.5px;">${ui.escapeHtml(v.channel_name || v.chapter_name || '')}</div></td>
+                    <td><span class="badge">${v.language === 'ta' ? 'தமிழ்' : 'EN'}</span></td>
+                    <td>
+                      <button type="button" class="btn btn-sm ${v.is_premium ? 'btn-secondary' : 'btn-ghost'}" data-toggle-premium="videos:${ui.escapeHtml(v.id)}:${v.is_premium}" ${isUuid(v.id) ? '' : 'disabled'}>
+                        ${v.is_premium ? 'Premium' : 'Free'}
+                      </button>
+                    </td>
+                    <td>
+                      <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn btn-secondary btn-sm" data-edit-video="${ui.escapeHtml(v.id)}" ${isUuid(v.id) ? '' : 'disabled title="Catalog seed item"'}>Edit</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-delete-item="videos:${ui.escapeHtml(v.id)}" ${isUuid(v.id) ? '' : 'disabled'}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (editingVideo) {
+      document.getElementById('avSubject').value = editingVideo.subject_id;
+      document.getElementById('avLang').value = editingVideo.language || 'en';
+      document.getElementById('avLevel').value = editingVideo.level || 'beginner';
+      document.getElementById('avCat').value = editingVideo.video_category || 'concept';
+      const cancelBtn = document.getElementById('cancelEditVideoBtn');
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          editingVideoId = '';
+          renderSection();
+        });
+      }
+    }
+
+    container.querySelectorAll('[data-edit-video]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editingVideoId = btn.getAttribute('data-edit-video');
+        renderSection();
+      });
+    });
+
+    document.getElementById('adminVideoForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const rawUrl = document.getElementById('avUrl').value.trim();
+        const parsed = engine ? engine.parseYouTubeEmbedUrl(rawUrl) : { valid: true, videoId: '' };
+        if (!parsed.valid) {
+          throw new Error('Please enter a valid YouTube video URL (youtube.com/watch?v=..., youtu.be/..., or embed URL).');
+        }
+        const payload = {
+          subject_id: document.getElementById('avSubject').value,
+          language: document.getElementById('avLang').value,
+          level: document.getElementById('avLevel').value,
+          video_category: document.getElementById('avCat').value,
+          chapter_name: document.getElementById('avChapter').value.trim(),
+          channel_name: document.getElementById('avChannel').value.trim(),
+          playlist_name: document.getElementById('avPlaylist').value.trim(),
+          playlist_url: document.getElementById('avPlaylistUrl').value.trim(),
+          title: document.getElementById('avTitle').value.trim(),
+          youtube_url: rawUrl,
+          thumbnail_url: parsed.videoId ? `https://i.ytimg.com/vi/${parsed.videoId}/hqdefault.jpg` : '',
+          description: document.getElementById('avDesc').value.trim(),
+          is_premium: document.getElementById('avPremium').checked
+        };
+        if (editingVideo) payload.id = editingVideo.id;
+
+        const { data, error } = await adminSaveVideoFull(authContext, payload);
+        if (error) throw error;
+        if (editingVideo) {
+          const idx = videos.findIndex((v) => v.id === data.id);
+          if (idx !== -1) videos[idx] = data;
+          editingVideoId = '';
+        } else {
+          videos.unshift(data);
+        }
+        showStatus('success', 'YouTube video lesson saved!');
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to save video.');
+      }
+    });
+  }
+
+  function renderTestsAdmin() {
+    const dbTests = tests.filter((t) => isUuid(t.id));
+    container.innerHTML = `
+      <div class="lab-split">
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <form id="adminTestForm" class="card" novalidate>
+            <h2 class="panel-title" style="margin-bottom:14px;">Create Mock Test</h2>
+            <div class="form-grid-2">
+              <div class="form-group"><label for="atSubject" class="form-label">Subject</label><select id="atSubject" class="form-control">${subjectOptionsHtml()}</select></div>
+              <div class="form-group"><label for="atType" class="form-label">Test Type</label><select id="atType" class="form-control"><option value="topic">Topic-Wise</option><option value="unit">Unit-Wise</option><option value="full_syllabus">Full Syllabus</option><option value="semester">Semester Exam</option></select></div>
+            </div>
+            <div class="form-group"><label for="atTitle" class="form-label">Test Title</label><input type="text" id="atTitle" class="form-control" required></div>
+            <div class="form-grid-2">
+              <div class="form-group"><label for="atDuration" class="form-label">Duration (Mins)</label><input type="number" id="atDuration" class="form-control" value="15" min="1"></div>
+              <div class="form-group"><label for="atMarks" class="form-label">Total Marks</label><input type="number" id="atMarks" class="form-control" value="20" min="1"></div>
+            </div>
+            <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="atPremium"><span>Premium Mock Test</span></label></div>
+            <button type="submit" class="btn btn-primary">Create Mock Test</button>
+          </form>
+
+          <form id="adminQuestionForm" class="card" novalidate>
+            <h2 class="panel-title" style="margin-bottom:14px;">Add Question to Test</h2>
+            <div class="form-group">
+              <label for="aqTestId" class="form-label">Select Supabase Mock Test</label>
+              <select id="aqTestId" class="form-control" required>
+                ${dbTests.length ? dbTests.map((t) => `<option value="${ui.escapeHtml(t.id)}">${ui.escapeHtml(t.title)}</option>`).join('') : '<option value="">Create a database Mock Test first</option>'}
+              </select>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group"><label for="aqType" class="form-label">Question Type</label><select id="aqType" class="form-control"><option value="mcq">MCQ</option><option value="true_false">True / False</option><option value="fill_blank">Fill in the Blank</option></select></div>
+              <div class="form-group"><label for="aqMarks" class="form-label">Marks</label><input type="number" id="aqMarks" class="form-control" value="2" min="1"></div>
+            </div>
+            <div class="form-group"><label for="aqPromptEn" class="form-label">Question (English)</label><input type="text" id="aqPromptEn" class="form-control" required></div>
+            <div class="form-group"><label for="aqOpts" class="form-label">MCQ Options (comma-separated)</label><input type="text" id="aqOpts" class="form-control" placeholder="Option A, Option B, Option C, Option D"></div>
+            <div class="form-group"><label for="aqAns" class="form-label">Correct Answer (Exact Text)</label><input type="text" id="aqAns" class="form-control" required></div>
+            <div class="form-group"><label for="aqExpEn" class="form-label">Explanation (English)</label><input type="text" id="aqExpEn" class="form-control"></div>
+            <button type="submit" class="btn btn-secondary" ${dbTests.length ? '' : 'disabled'}>Add Question</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="panel-title" style="margin-bottom:14px;">Manage Mock Tests (${tests.length})</h2>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Test Title</th><th>Type</th><th>Access</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${tests
+                  .map(
+                    (t) => `
+                  <tr>
+                    <td><strong>${ui.escapeHtml(t.title)}</strong><div class="text-muted" style="font-size:11.5px;">${t.duration_minutes}m • ${t.total_marks} Marks</div></td>
+                    <td><span class="badge">${ui.escapeHtml(t.test_type)}</span></td>
+                    <td>
+                      <button type="button" class="btn btn-sm ${t.is_premium ? 'btn-secondary' : 'btn-ghost'}" data-toggle-premium="mock_tests:${ui.escapeHtml(t.id)}:${t.is_premium}" ${isUuid(t.id) ? '' : 'disabled'}>
+                        ${t.is_premium ? 'Premium' : 'Free'}
+                      </button>
+                    </td>
+                    <td><button type="button" class="btn btn-ghost btn-sm" data-delete-item="mock_tests:${ui.escapeHtml(t.id)}" ${isUuid(t.id) ? '' : 'disabled'}>Delete</button></td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('adminTestForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { data, error } = await adminCreateMockTest(authContext, {
+          subject_id: document.getElementById('atSubject').value,
+          test_type: document.getElementById('atType').value,
+          title: document.getElementById('atTitle').value.trim(),
+          duration_minutes: Number(document.getElementById('atDuration').value),
+          total_marks: Number(document.getElementById('atMarks').value),
+          is_premium: document.getElementById('atPremium').checked
+        });
+        if (error) throw error;
+        tests.unshift(data);
+        showStatus('success', 'Mock test created!');
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to create test.');
+      }
+    });
+
+    document.getElementById('adminQuestionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const testId = document.getElementById('aqTestId').value;
+        const qType = document.getElementById('aqType').value;
+        const optsRaw = document.getElementById('aqOpts').value;
+        const opts = qType === 'true_false'
+          ? ['True', 'False']
+          : qType === 'fill_blank'
+            ? []
+            : optsRaw.split(',').map((s) => s.trim()).filter(Boolean);
+
+        const { error } = await adminAddQuestion(authContext, {
+          test_id: testId,
+          question_type: qType,
+          marks: Number(document.getElementById('aqMarks').value),
+          prompt_en: document.getElementById('aqPromptEn').value.trim(),
+          options_json: opts,
+          correct_answer: document.getElementById('aqAns').value.trim(),
+          explanation_en: document.getElementById('aqExpEn').value.trim()
+        });
+        if (error) throw error;
+        showStatus('success', 'Question added to test bank!');
+        e.target.reset();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to add question.');
+      }
+    });
+  }
+
+  function renderSubjectsAdmin() {
+    container.innerHTML = `
+      <div class="lab-split">
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <form id="adminSubjectForm" class="card" novalidate>
+            <h2 class="panel-title" style="margin-bottom:14px;">Create / Update Subject</h2>
+            <div class="form-grid-2">
+              <div class="form-group"><label for="asId" class="form-label">Subject Slug ID</label><input type="text" id="asId" class="form-control mono" required></div>
+              <div class="form-group"><label for="asAudience" class="form-label">Target Audience</label><select id="asAudience" class="form-control"><option value="school">School</option><option value="college">College</option><option value="professional">Professionals</option><option value="all">All</option></select></div>
+            </div>
+            <div class="form-group"><label for="asName" class="form-label">Subject Name</label><input type="text" id="asName" class="form-control" required></div>
+            <div class="form-group"><label for="asLevel" class="form-label">Level / Semester Label</label><input type="text" id="asLevel" class="form-control"></div>
+            <div class="form-group"><label for="asDesc" class="form-label">Description</label><textarea id="asDesc" class="form-control" rows="2"></textarea></div>
+            <button type="submit" class="btn btn-primary">Save Subject</button>
+          </form>
+
+          <form id="adminChapterForm" class="card" novalidate>
+            <h2 class="panel-title" style="margin-bottom:14px;">Create Chapter / Unit</h2>
+            <div class="form-grid-2">
+              <div class="form-group"><label for="acSubject" class="form-label">Subject</label><select id="acSubject" class="form-control">${subjectOptionsHtml()}</select></div>
+              <div class="form-group"><label for="acUnitNo" class="form-label">Unit Number</label><input type="number" id="acUnitNo" class="form-control" value="1" min="1"></div>
+            </div>
+            <div class="form-group"><label for="acTitle" class="form-label">Chapter / Unit Title</label><input type="text" id="acTitle" class="form-control" required></div>
+            <div class="form-group"><label for="acExp" class="form-label">Explanation (English)</label><textarea id="acExp" class="form-control" rows="2"></textarea></div>
+            <button type="submit" class="btn btn-secondary">Add Chapter</button>
+          </form>
+
+          <form id="adminLessonForm" class="card" novalidate>
+            <h2 class="panel-title" style="margin-bottom:14px;">Add Lesson</h2>
+            <div class="form-grid-2">
+              <div class="form-group"><label for="alSubject" class="form-label">Subject</label><select id="alSubject" class="form-control">${subjectOptionsHtml()}</select></div>
+              <div class="form-group">
+                <label for="alDifficulty" class="form-label">Difficulty</label>
+                <select id="alDifficulty" class="form-control"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select>
+              </div>
+            </div>
+            <div class="form-group"><label for="alTitle" class="form-label">Lesson Title</label><input type="text" id="alTitle" class="form-control" required></div>
+            <div class="form-group"><label for="alBody" class="form-label">Lesson Explanation</label><textarea id="alBody" class="form-control" rows="2"></textarea></div>
+            <button type="submit" class="btn btn-secondary">Save Lesson</button>
+          </form>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div class="card">
+            <h2 class="panel-title" style="margin-bottom:14px;">Subjects (${subjects.length}) &amp; Chapters (${chapters.length})</h2>
+            <div class="data-table-wrap" style="margin-bottom:16px;">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Subject</th><th>Level</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${subjects
+                    .map(
+                      (s) => `
+                    <tr>
+                      <td class="mono">${ui.escapeHtml(s.id)}</td>
+                      <td><strong>${ui.escapeHtml(s.name)}</strong></td>
+                      <td>${ui.escapeHtml(s.yearLabel || '')}</td>
+                      <td><button type="button" class="btn btn-ghost btn-sm" data-del-subj="${ui.escapeHtml(s.id)}">Delete</button></td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <h3 class="panel-title" style="font-size:15px; margin-bottom:10px;">Database Chapters (${chapters.length}) &amp; Lessons (${lessons.length})</h3>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Chapter / Lesson</th><th>Subject</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${chapters.map((c) => `<tr><td><strong>Ch ${c.unit_number || 1}: ${ui.escapeHtml(c.title)}</strong></td><td>${ui.escapeHtml(c.subject_id)}</td><td><button type="button" class="btn btn-ghost btn-sm" data-del-chap="${ui.escapeHtml(c.id)}">Delete</button></td></tr>`).join('')}
+                  ${lessons.map((l) => `<tr><td>Lesson: ${ui.escapeHtml(l.title_en)}</td><td>${ui.escapeHtml(l.subject_id)}</td><td><button type="button" class="btn btn-ghost btn-sm" data-del-lesson="${ui.escapeHtml(l.id)}">Delete</button></td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('adminSubjectForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { data, error } = await adminCreateSubject(authContext, {
+          id: document.getElementById('asId').value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+          name: document.getElementById('asName').value.trim(),
+          audience: document.getElementById('asAudience').value,
+          level_label: document.getElementById('asLevel').value.trim(),
+          description: document.getElementById('asDesc').value.trim()
+        });
+        if (error) throw error;
+        subjects = await fetchSubjectsList();
+        showStatus('success', `Subject "${data.name}" saved!`);
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to save subject.');
+      }
+    });
+
+    document.getElementById('adminChapterForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { data, error } = await adminCreateChapter(authContext, {
+          subject_id: document.getElementById('acSubject').value,
+          unit_number: Number(document.getElementById('acUnitNo').value),
+          title: document.getElementById('acTitle').value.trim(),
+          explanation_en: document.getElementById('acExp').value.trim()
+        });
+        if (error) throw error;
+        chapters.push(data);
+        showStatus('success', `Chapter "${data.title}" added!`);
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to add chapter.');
+      }
+    });
+
+    document.getElementById('adminLessonForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { data, error } = await adminSaveLesson(authContext, {
+          subject_id: document.getElementById('alSubject').value,
+          difficulty: document.getElementById('alDifficulty').value,
+          title_en: document.getElementById('alTitle').value.trim(),
+          body_en: document.getElementById('alBody').value.trim()
+        });
+        if (error) throw error;
+        lessons.unshift(data);
+        showStatus('success', `Lesson "${data.title_en}" added!`);
+        renderSection();
+      } catch (err) {
+        showStatus('error', err && err.message ? err.message : 'Unable to save lesson.');
+      }
+    });
+
+    container.querySelectorAll('[data-del-chap]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-del-chap');
+        const { error } = await adminDeleteChapter(authContext, id);
+        if (error) {
+          showStatus('error', error.message || 'Could not delete chapter.');
+          return;
+        }
+        chapters = chapters.filter((c) => String(c.id) !== String(id));
+        showStatus('success', 'Chapter deleted.');
+        renderSection();
+      });
+    });
+
+    container.querySelectorAll('[data-del-lesson]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-del-lesson');
+        const { error } = await adminDeleteLesson(authContext, id);
+        if (error) {
+          showStatus('error', error.message || 'Could not delete lesson.');
+          return;
+        }
+        lessons = lessons.filter((l) => String(l.id) !== String(id));
+        showStatus('success', 'Lesson deleted.');
+        renderSection();
+      });
+    });
+
+    container.querySelectorAll('[data-del-subj]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const id = btn.getAttribute('data-del-subj');
+          const { error } = await adminDeleteSubject(authContext, id);
+          if (error) throw error;
+          subjects = subjects.filter((s) => s.id !== id);
+          showStatus('success', `Subject "${id}" removed.`);
+          renderSection();
+        } catch (err) {
+          showStatus('error', err && err.message ? err.message : 'Delete failed.');
+        }
+      });
+    });
+  }
+
+  function wireSharedTableActions() {
+    container.querySelectorAll('[data-toggle-premium]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const [table, id, currentVal] = btn.getAttribute('data-toggle-premium').split(':');
+          const nextVal = currentVal !== 'true';
+          const { data, error } = await adminTogglePremiumFlag(authContext, table, id, nextVal);
+          if (error) throw error;
+          const collection = table === 'notes' ? notes : table === 'formulas' ? formulas : table === 'videos' ? videos : tests;
+          const idx = collection.findIndex((item) => String(item.id) === String(id));
+          if (idx !== -1) collection[idx] = data;
+          showStatus('success', `Access tier updated to ${nextVal ? 'Premium' : 'Free'}.`);
+          renderSection();
+        } catch (err) {
+          showStatus('error', err && err.message ? err.message : 'Could not update access tier.');
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-delete-item]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const [table, id] = btn.getAttribute('data-delete-item').split(':');
+          let error = null;
+          if (table === 'notes') ({ error } = await adminDeleteNote(authContext, id));
+          else if (table === 'formulas') ({ error } = await adminDeleteFormula(authContext, id));
+          else if (table === 'videos') ({ error } = await adminDeleteVideo(authContext, id));
+          else if (table === 'mock_tests') ({ error } = await adminDeleteMockTest(authContext, id));
+          if (error) throw error;
+
+          if (table === 'notes') notes = notes.filter((n) => String(n.id) !== id);
+          if (table === 'formulas') formulas = formulas.filter((f) => String(f.id) !== id);
+          if (table === 'videos') videos = videos.filter((v) => String(v.id) !== id);
+          if (table === 'mock_tests') tests = tests.filter((t) => String(t.id) !== id);
+
+          showStatus('success', 'Material deleted from database.');
+          renderSection();
+        } catch (err) {
+          showStatus('error', err && err.message ? err.message : 'Delete failed.');
+        }
+      });
+    });
+  }
+
+  function renderSection() {
+    if (!container) return;
+    if (activeTab === 'overview') renderOverviewAdmin();
+    else if (activeTab === 'students') renderStudentsAdmin();
+    else if (activeTab === 'books') renderBooksAdmin();
+    else if (activeTab === 'videos') renderVideosAdmin();
+    else if (activeTab === 'notes') renderNotesAdmin();
+    else if (activeTab === 'formulas') renderFormulasAdmin();
+    else if (activeTab === 'tests') renderTestsAdmin();
+    else renderSubjectsAdmin();
+
+    wireSharedTableActions();
+  }
+
+  async function reloadAllAdminData() {
+    if (!authContext || !isAdminUser(authContext)) return;
+    const [subjList, chapList, lessonList, notesRes, formulasRes, videosRes, testsRes, booksRes, filesList, snap] = await Promise.all([
+      fetchSubjectsList(),
+      fetchChaptersList(),
+      fetchLessonsList(),
+      fetchNotesList(),
+      fetchFormulasList(),
+      fetchVideosList(),
+      fetchMockTestsList(),
+      fetchStudyMaterialsList(),
+      fetchUploadedFilesList(),
+      adminFetchAnalyticsSnapshot(authContext)
+    ]);
+
+    subjects = subjList || [];
+    chapters = chapList || [];
+    lessons = lessonList || [];
+    notes = notesRes.items || [];
+    formulas = formulasRes.items || [];
+    videos = videosRes.items || [];
+    tests = testsRes.items || [];
+    books = booksRes.items || [];
+    uploadedFiles = filesList || [];
+    analytics = snap || analytics;
+    renderSection();
+  }
+
+  async function bootAdmin(ctx) {
+    authContext = ctx;
+    ui.initAppShell('admin', 'Admin Dashboard & CMS', 'Role-protected analytics, student activity & content management');
+
+    if (!isAdminUser(ctx)) {
+      if (workspace) workspace.classList.add('hidden');
+      if (deniedPanel) deniedPanel.classList.remove('hidden');
+      return;
+    }
+
+    await reloadAllAdminData();
+    renderTabs();
+
+    if (!realtimeCleanup) {
+      realtimeCleanup = subscribeToRealtimeChanges(
+        'admin-live-sync',
+        [
+          { table: 'profiles' },
+          { table: 'login_history' },
+          { table: 'practice_attempts' },
+          { table: 'test_attempts' },
+          { table: 'ai_usage' },
+          { table: 'admin_activity' }
+        ],
+        () => reloadAllAdminData()
+      );
+      window.addEventListener('beforeunload', () => {
+        if (realtimeCleanup) realtimeCleanup();
+      });
+    }
+  }
+
+  if (window.AccountifyAuthContext) {
+    bootAdmin(window.AccountifyAuthContext);
+  } else {
+    window.addEventListener('accountify:auth-ready', (e) => bootAdmin(e.detail), { once: true });
+  }
+}
+
+initAdminCms();

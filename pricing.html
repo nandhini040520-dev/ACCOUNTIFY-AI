@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Free &amp; Premium Plans — Accountify AI</title>
+  <meta name="description" content="Compare Free and Premium Accountify AI plans with server-verified subscription activation.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div id="pricingCurrentBanner" class="welcome-banner fade-in" style="margin-bottom:22px;"></div>
+        <div id="pricingFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+
+        <section id="pricingGrid" class="pricing-grid fade-in" aria-label="Plan Comparison"></section>
+
+        <section class="card fade-in" style="margin-top:22px;">
+          <h2 class="panel-title" style="margin-bottom:8px;">Payment Verification Architecture</h2>
+          <p class="card-desc">
+            Accountify AI never activates Premium privileges in browser JavaScript. When you connect your Stripe or Razorpay Edge Function in <code>js/subscription.js</code> (<code>CREATE_CHECKOUT_URL</code>), checkout creates a server-side payment session, and only a cryptographically verified webhook updates <code>public.subscriptions</code> and <code>public.profiles.subscription_tier</code>.
+          </p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module">
+    import {
+      PAYMENT_BACKEND_CONFIG,
+      hasPremiumAccess,
+      fetchOwnSubscription,
+      initiateVerifiedCheckout
+    } from './js/subscription.js';
+
+    const ui = window.AccountifyUI;
+    const i18n = window.AccountifyI18n;
+
+    async function renderPricing(authContext) {
+      if (!authContext || !ui) return;
+      const titleText = i18n ? i18n.t('page.pricing.title', 'Free & Premium Plans') : 'Free & Premium Plans';
+      const subText = i18n ? i18n.t('page.pricing.sub', 'Verified subscription access') : 'Verified subscription access';
+      ui.initAppShell('pricing', titleText, subText);
+
+      const isPremium = hasPremiumAccess(authContext);
+      const subRecord = await fetchOwnSubscription(authContext.user.id);
+      const bannerEl = document.getElementById('pricingCurrentBanner');
+      const gridEl = document.getElementById('pricingGrid');
+      const feedbackEl = document.getElementById('pricingFeedback');
+
+      if (bannerEl) {
+        bannerEl.innerHTML = `
+          <div>
+            <span class="badge ${isPremium ? 'badge-amber' : 'badge-blue'}" style="margin-bottom:8px;">
+              ${isPremium ? 'Premium Active' : 'Current Plan: Free Tier'}
+            </span>
+            <h2 style="font-size:22px; font-weight:750;">
+              ${ui.escapeHtml(authContext.profile.full_name || authContext.user.email)}
+            </h2>
+            <p class="text-muted" style="font-size:13.5px; margin-top:4px;">
+              ${subRecord ? `Latest subscription status: ${ui.escapeHtml(subRecord.status)} (${ui.escapeHtml(subRecord.plan_code)})` : 'No verified paid subscription on file.'}
+            </p>
+          </div>
+          <a href="dashboard.html" class="btn btn-secondary">Back to Dashboard</a>
+        `;
+      }
+
+      if (gridEl) {
+        const lang = (i18n && i18n.getLanguage()) || 'en';
+        gridEl.innerHTML = PAYMENT_BACKEND_CONFIG.PLANS.map((plan) => {
+          const isPaidPlan = plan.code !== 'free';
+          const name = lang === 'ta' ? plan.name_ta : plan.name_en;
+          const features = lang === 'ta' ? plan.features_ta : plan.features_en;
+
+          return `
+            <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:18px; border-color:${isPaidPlan ? 'var(--border-accent)' : 'var(--border-subtle)'};">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                  <span class="badge ${isPaidPlan ? 'badge-amber' : 'badge-green'}">${isPaidPlan ? 'Premium' : 'Free'}</span>
+                  <strong class="mono" style="font-size:18px; color:var(--accent-bright);">${ui.escapeHtml(plan.priceLabel)}</strong>
+                </div>
+                <h3 style="font-size:20px; font-weight:750; margin-bottom:12px;">${ui.escapeHtml(name)}</h3>
+                <ul style="display:flex; flex-direction:column; gap:9px;">
+                  ${features.map((f) => `
+                    <li style="display:flex; gap:8px; align-items:flex-start; font-size:13.5px; color:var(--text-secondary);">
+                      <span style="color:${isPaidPlan ? '#fbbf24' : '#34d399'};">${ui.getIcon('check')}</span>
+                      <span>${ui.escapeHtml(f)}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+              <div>
+                ${
+                  !isPaidPlan
+                    ? `<button type="button" class="btn btn-secondary btn-block" disabled>${isPremium ? 'Included in Your Account' : 'Current Active Tier'}</button>`
+                    : isPremium
+                      ? `<button type="button" class="btn btn-primary btn-block" disabled>Premium Verified &amp; Active</button>`
+                      : `<button type="button" id="upgradePremiumBtn" class="btn btn-primary btn-block btn-lg">Upgrade to Premium (Verified Checkout)</button>`
+                }
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        const upgradeBtn = document.getElementById('upgradePremiumBtn');
+        if (upgradeBtn) {
+          upgradeBtn.addEventListener('click', async () => {
+            upgradeBtn.disabled = true;
+            const res = await initiateVerifiedCheckout('premium_semester', authContext);
+            upgradeBtn.disabled = false;
+            if (!res.ok) {
+              if (feedbackEl) {
+                feedbackEl.className = `form-feedback visible ${res.requiresBackendSetup ? 'info' : 'error'}`;
+                feedbackEl.textContent = res.message;
+              }
+              return;
+            }
+            window.location.href = res.checkoutUrl;
+          });
+        }
+      }
+    }
+
+    if (window.AccountifyAuthContext) {
+      renderPricing(window.AccountifyAuthContext);
+    } else {
+      window.addEventListener('accountify:auth-ready', (e) => renderPricing(e.detail), { once: true });
+    }
+    window.addEventListener('accountify:language-changed', () => {
+      if (window.AccountifyAuthContext) renderPricing(window.AccountifyAuthContext);
+    });
+  </script>
+</body>
+</html>

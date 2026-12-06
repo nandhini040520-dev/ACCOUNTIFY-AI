@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile — Accountify AI</title>
+  <meta name="description" content="View and update your Accountify AI student profile stored securely in Supabase PostgreSQL.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div id="profileDbMissingNotice" class="demo-banner hidden" role="alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>
+            <strong>Profile Row Not Found in Database:</strong> Make sure you executed <code>supabase/schema.sql</code> before registering so the automatic trigger creates your row in <code>public.profiles</code>.
+          </span>
+        </div>
+
+        <div class="profile-grid fade-in">
+          <!-- Left Profile Summary Card -->
+          <section class="card" aria-label="Student Profile Summary">
+            <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
+              <div id="profileAvatar" class="avatar-circle avatar-lg" aria-hidden="true">ST</div>
+              <div style="min-width:0;">
+                <span id="profilePlanBadge" class="badge badge-green" style="margin-bottom:6px;">Free Tier</span>
+                <h2 id="profileDisplayName" style="font-size:20px; font-weight:750;">Loading...</h2>
+                <p id="profileDisplayMeta" class="text-muted" style="font-size:13px;">Loading details...</p>
+              </div>
+            </div>
+
+            <div class="profile-meta-list">
+              <div class="profile-meta-row">
+                <span class="profile-meta-label">Student ID (UUID)</span>
+                <span id="profileStudentId" class="profile-meta-val mono">—</span>
+              </div>
+              <div class="profile-meta-row">
+                <span class="profile-meta-label">Account Created</span>
+                <span id="profileCreatedAt" class="profile-meta-val">—</span>
+              </div>
+              <div class="profile-meta-row">
+                <span class="profile-meta-label">Last Updated</span>
+                <span id="profileUpdatedAt" class="profile-meta-val">—</span>
+              </div>
+            </div>
+
+            <div style="margin-top:18px; display:flex; flex-direction:column; gap:10px;">
+              <a href="forgot-password.html" class="btn btn-secondary btn-block">Reset Password via Email</a>
+              <button type="button" id="profileLogoutBtn" class="btn btn-ghost btn-block">Sign Out of Accountify AI</button>
+            </div>
+          </section>
+
+          <!-- Right Edit Profile Form -->
+          <section class="card" aria-label="Edit Academic Profile">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Academic &amp; Personal Information</h2>
+                <p class="text-dim" style="font-size:12.5px;">Changes are saved directly to your own row in <code>public.profiles</code>.</p>
+              </div>
+            </div>
+
+            <div id="profileFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+
+            <form id="profileEditForm" novalidate>
+              <div class="form-group">
+                <label for="profileEmail" class="form-label">Student Email (Auth Account)</label>
+                <input
+                  type="email"
+                  id="profileEmail"
+                  class="form-control"
+                  readonly
+                  disabled
+                  aria-describedby="profileEmailHint"
+                >
+                <div id="profileEmailHint" class="strength-label" style="margin-top:5px;">
+                  Email is managed through Supabase Authentication.
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="profileFullName" class="form-label">Full Name</label>
+                <input
+                  type="text"
+                  id="profileFullName"
+                  name="fullName"
+                  class="form-control"
+                  placeholder="Your full name"
+                  required
+                >
+                <div id="profileFullNameError" class="field-error" role="alert"></div>
+              </div>
+
+              <div class="form-group">
+                <label for="profileCollege" class="form-label">School / College / Organization</label>
+                <input
+                  type="text"
+                  id="profileCollege"
+                  name="collegeName"
+                  class="form-control"
+                  placeholder="Your school, college, or firm"
+                  required
+                >
+                <div id="profileCollegeError" class="field-error" role="alert"></div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="profileCategory" class="form-label">Learner Category</label>
+                  <select id="profileCategory" name="learnerCategory" class="form-control">
+                    <option value="school">School (11th &amp; 12th Std)</option>
+                    <option value="college">College (B.Com / BBA / B.Com CA / M.Com)</option>
+                    <option value="professional">Accounting Professional</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="profileLanguage" class="form-label">Preferred Language</label>
+                  <select id="profileLanguage" name="preferredLanguage" class="form-control">
+                    <option value="en">English</option>
+                    <option value="ta">தமிழ் (Tamil)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="profileDegree" class="form-label">Course / Qualification</label>
+                  <select id="profileDegree" name="degree" class="form-control" required>
+                    <option value="">Select course</option>
+                    <option value="11th Standard Commerce">11th Standard Commerce</option>
+                    <option value="12th Standard Commerce">12th Standard Commerce</option>
+                    <option value="B.Com (General)">B.Com (General)</option>
+                    <option value="B.Com (Accounting &amp; Finance)">B.Com (Accounting &amp; Finance)</option>
+                    <option value="B.Com (CA)">B.Com (Computer Applications)</option>
+                    <option value="B.Com (Corporate Secretaryship)">B.Com (Corporate Secretaryship)</option>
+                    <option value="BBA (Finance)">BBA (Finance)</option>
+                    <option value="M.Com">M.Com</option>
+                    <option value="Accounting Practitioner / CA / CMA">Accounting Practitioner / CA / CMA</option>
+                  </select>
+                  <div id="profileDegreeError" class="field-error" role="alert"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="profileAcademicYear" class="form-label">Level / Academic Year</label>
+                  <select id="profileAcademicYear" name="academicYear" class="form-control" required>
+                    <option value="">Select level</option>
+                    <option value="11th Standard">11th Standard</option>
+                    <option value="12th Standard">12th Standard</option>
+                    <option value="1st Year">1st Year</option>
+                    <option value="2nd Year">2nd Year</option>
+                    <option value="3rd Year (Final Year)">3rd Year (Final Year)</option>
+                    <option value="Postgraduate">Postgraduate</option>
+                    <option value="Working Professional">Working Professional</option>
+                  </select>
+                  <div id="profileYearError" class="field-error" role="alert"></div>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="profileDepartment" class="form-label">Department</label>
+                  <input
+                    type="text"
+                    id="profileDepartment"
+                    name="department"
+                    class="form-control"
+                    placeholder="e.g., Commerce / Corporate Secretaryship"
+                  >
+                  <div id="profileDepartmentError" class="field-error" role="alert"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="profileSemester" class="form-label">Current Semester</label>
+                  <select id="profileSemester" name="currentSemester" class="form-control">
+                    <option value="">Select semester</option>
+                    <option value="Semester I">Semester I</option>
+                    <option value="Semester II">Semester II</option>
+                    <option value="Semester III">Semester III</option>
+                    <option value="Semester IV">Semester IV</option>
+                    <option value="Semester V">Semester V</option>
+                    <option value="Semester VI">Semester VI</option>
+                    <option value="Annual / School Board">Annual / School Board</option>
+                    <option value="Not Applicable (Professional)">Not Applicable (Professional)</option>
+                  </select>
+                  <div id="profileSemesterError" class="field-error" role="alert"></div>
+                </div>
+              </div>
+
+              <button type="submit" id="profileSaveBtn" class="btn btn-primary btn-lg">
+                Save Profile Changes
+              </button>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/profile.js"></script>
+</body>
+</html>

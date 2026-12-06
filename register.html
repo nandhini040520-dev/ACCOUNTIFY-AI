@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Student Account — Accountify AI</title>
+  <meta name="description" content="Create your Accountify AI student account using Supabase Authentication and PostgreSQL profiles.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div class="auth-layout">
+    <!-- Left Brand Panel -->
+    <aside class="auth-aside" aria-label="Accountify AI Registration Benefits">
+      <div>
+        <a href="index.html" class="brand-link">
+          <img src="assets/images/logo-mark.svg" alt="Accountify AI Logo" class="brand-logo" width="34" height="34">
+          <span class="brand-text">
+            <span class="brand-name">Accountify AI</span>
+            <span class="brand-sub">Commerce Learning Platform</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="auth-aside-content">
+        <span class="badge badge-indigo" style="margin-bottom:14px;">First Year to Final Year</span>
+        <h2 style="font-size:32px; font-weight:800; line-height:1.15; letter-spacing:-0.025em; margin-bottom:12px;">
+          Personalize Your Commerce Study Space.
+        </h2>
+        <p class="text-muted" style="font-size:15px;">
+          Tell us your degree and academic year so Accountify AI can tailor your dashboard subjects and revision pathway.
+        </p>
+
+        <div class="auth-feature-list">
+          <div class="auth-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <div>
+              <strong style="font-size:13.5px; display:block;">Mapped to B.Com, BBA &amp; M.Com</strong>
+              <span class="text-muted" style="font-size:12.5px;">Curriculum units organized by academic year and semester.</span>
+            </div>
+          </div>
+          <div class="auth-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <div>
+              <strong style="font-size:13.5px; display:block;">English &amp; Tamil Support</strong>
+              <span class="text-muted" style="font-size:12.5px;">Clear conceptual guidance across difficult accounting topics.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:12.5px; color:var(--text-muted);">
+        <a href="index.html" class="text-link">← Back to Landing Page</a>
+      </div>
+    </aside>
+
+    <!-- Right Registration Form -->
+    <main class="auth-main">
+      <div class="auth-card fade-in" style="max-width: 520px;">
+        <div class="auth-header">
+          <div style="margin-bottom:14px;">
+            <a href="index.html" class="brand-link" style="display:inline-flex;">
+              <img src="assets/images/logo-mark.svg" alt="" class="brand-logo" width="30" height="30">
+              <span class="brand-name" style="font-size:15px;">Accountify AI</span>
+            </a>
+          </div>
+          <h1>Create your student account</h1>
+          <p class="text-muted" style="font-size:14px;">Set up your commerce learning profile in under a minute.</p>
+        </div>
+
+        <div id="supabaseConfigBanner" class="demo-banner hidden" role="alert" style="flex-direction:column; gap:10px;">
+          <div style="display:flex; align-items:flex-start; gap:10px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <div>
+              <strong>Connect Supabase Before Signing Up:</strong> Enter your public Project URL &amp; Publishable Key below (from Supabase → Settings → API) or inside <code>js/supabase-config.js</code>.
+            </div>
+          </div>
+
+          <div id="supabaseQuickSetupWrap" style="width:100%; display:flex; flex-direction:column; gap:8px;">
+            <input type="url" id="cfgSupabaseUrl" class="form-control" placeholder="https://your-project-ref.supabase.co" aria-label="Supabase Project URL">
+            <input type="text" id="cfgSupabaseKey" class="form-control" placeholder="Paste SUPABASE_PUBLISHABLE_KEY (anon public key)" aria-label="Supabase Publishable Key">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" id="cfgSaveConnectBtn" class="btn btn-primary btn-sm" style="flex:1;">Save &amp; Connect Supabase</button>
+              <a href="accounting-lab.html" class="btn btn-secondary btn-sm">Use Free Tools Without Login →</a>
+            </div>
+          </div>
+        </div>
+
+        <div id="registerFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+
+        <form id="registerForm" novalidate>
+          <div class="form-group">
+            <label for="regName" class="form-label">Full Name</label>
+            <input
+              type="text"
+              id="regName"
+              name="fullName"
+              class="form-control"
+              placeholder="e.g., Divya Lakshmi R"
+              autocomplete="name"
+              required
+            >
+            <div id="regNameError" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="regEmail" class="form-label">Email Address</label>
+            <input
+              type="email"
+              id="regEmail"
+              name="email"
+              class="form-control"
+              placeholder="student@college.edu"
+              autocomplete="email"
+              required
+            >
+            <div id="regEmailError" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="regPassword" class="form-label">Password</label>
+              <div class="input-wrap">
+                <input
+                  type="password"
+                  id="regPassword"
+                  name="password"
+                  class="form-control input-with-action"
+                  placeholder="Min. 8 chars (A-Z, a-z, 0-9)"
+                  autocomplete="new-password"
+                  required
+                >
+                <button
+                  type="button"
+                  class="password-toggle"
+                  data-toggle-password="regPassword"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                ></button>
+              </div>
+              <div id="regStrengthMeter" class="strength-meter" data-strength="none">
+                <div class="strength-track" aria-hidden="true">
+                  <div class="strength-seg"></div>
+                  <div class="strength-seg"></div>
+                  <div class="strength-seg"></div>
+                  <div class="strength-seg"></div>
+                </div>
+                <div id="regStrengthLabel" class="strength-label">Use 8+ chars with uppercase, lowercase, and a number.</div>
+              </div>
+              <div id="regPasswordError" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="regConfirmPassword" class="form-label">Confirm Password</label>
+              <div class="input-wrap">
+                <input
+                  type="password"
+                  id="regConfirmPassword"
+                  name="confirmPassword"
+                  class="form-control input-with-action"
+                  placeholder="Re-enter password"
+                  autocomplete="new-password"
+                  required
+                >
+                <button
+                  type="button"
+                  class="password-toggle"
+                  data-toggle-password="regConfirmPassword"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                ></button>
+              </div>
+              <div id="regConfirmPasswordError" class="field-error" role="alert"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="regCollege" class="form-label">School / College / Organization Name</label>
+            <input
+              type="text"
+              id="regCollege"
+              name="college"
+              class="form-control"
+              placeholder="e.g., Loyola College, Chennai / Govt HSS"
+              required
+            >
+            <div id="regCollegeError" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="regCategory" class="form-label">Learner Category</label>
+            <select id="regCategory" name="learnerCategory" class="form-control" required>
+              <option value="college">College Student (B.Com, BBA, B.Com CA, M.Com)</option>
+              <option value="school">School Student (11th &amp; 12th Standard)</option>
+              <option value="professional">Accounting Professional / Beginner</option>
+            </select>
+            <div id="regCategoryError" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="regDegree" class="form-label">Course / Qualification</label>
+              <select id="regDegree" name="degree" class="form-control" required>
+                <option value="">Select course</option>
+                <option value="11th Standard Commerce">11th Standard Commerce</option>
+                <option value="12th Standard Commerce">12th Standard Commerce</option>
+                <option value="B.Com (General)">B.Com (General)</option>
+                <option value="B.Com (Accounting &amp; Finance)">B.Com (Accounting &amp; Finance)</option>
+                <option value="B.Com (CA)">B.Com (Computer Applications)</option>
+                <option value="B.Com (Corporate Secretaryship)">B.Com (Corporate Secretaryship)</option>
+                <option value="BBA (Finance)">BBA (Finance)</option>
+                <option value="M.Com">M.Com</option>
+                <option value="Accounting Practitioner / CA / CMA">Accounting Practitioner / CA / CMA</option>
+              </select>
+              <div id="regDegreeError" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="regYear" class="form-label">Level / Academic Year</label>
+              <select id="regYear" name="academicYear" class="form-control" required>
+                <option value="">Select level</option>
+                <option value="11th Standard">11th Standard</option>
+                <option value="12th Standard">12th Standard</option>
+                <option value="1st Year">1st Year</option>
+                <option value="2nd Year">2nd Year</option>
+                <option value="3rd Year (Final Year)">3rd Year (Final Year)</option>
+                <option value="Postgraduate">Postgraduate</option>
+                <option value="Working Professional">Working Professional</option>
+              </select>
+              <div id="regYearError" class="field-error" role="alert"></div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="regDepartment" class="form-label">Department</label>
+              <input
+                type="text"
+                id="regDepartment"
+                name="department"
+                class="form-control"
+                placeholder="e.g., Commerce / Accounting &amp; Finance"
+                required
+              >
+              <div id="regDepartmentError" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="regSemester" class="form-label">Current Semester</label>
+              <select id="regSemester" name="currentSemester" class="form-control" required>
+                <option value="">Select semester</option>
+                <option value="Semester I">Semester I</option>
+                <option value="Semester II">Semester II</option>
+                <option value="Semester III">Semester III</option>
+                <option value="Semester IV">Semester IV</option>
+                <option value="Semester V">Semester V</option>
+                <option value="Semester VI">Semester VI</option>
+                <option value="Annual / School Board">Annual / School Board</option>
+                <option value="Not Applicable (Professional)">Not Applicable (Professional)</option>
+              </select>
+              <div id="regSemesterError" class="field-error" role="alert"></div>
+            </div>
+          </div>
+
+          <button type="submit" id="registerSubmitBtn" class="btn btn-primary btn-block btn-lg">Create Account</button>
+        </form>
+
+        <div class="auth-footer">
+          Already have an account? <a href="login.html" class="text-link">Sign in</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard — Accountify AI</title>
+  <meta name="description" content="Accountify AI Student Dashboard showing sample accountancy progress, subjects, and learning tasks.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <!-- Welcome & Student Profile -->
+        <section id="dashboardWelcome" class="welcome-banner fade-in" aria-label="Student Welcome and Profile"></section>
+
+        <!-- Key Metrics -->
+        <section id="dashboardKpis" class="kpi-grid fade-in" aria-label="Learning Metrics"></section>
+
+        <!-- Progress & Quick Actions -->
+        <section class="dashboard-split fade-in">
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Study Progress &amp; Mock Score Analytics</h2>
+                <p class="text-dim" style="font-size:12.5px;">Computed from your real Supabase activity &amp; test attempts</p>
+              </div>
+              <a href="mock-tests.html" class="text-link" style="font-size:13px;">Take Mock Test →</a>
+            </div>
+            <div id="subjectProgressList" class="progress-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Learning Tools &amp; Quick Actions</h2>
+                <p class="text-dim" style="font-size:12.5px;">Jump directly into notes, formulas, videos &amp; accounting lab</p>
+              </div>
+            </div>
+            <div id="quickActionsGrid" class="quick-actions-grid"></div>
+          </div>
+        </section>
+
+        <!-- Recent Activity & Upcoming Exams -->
+        <section class="dashboard-split fade-in">
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Recent Learning Activities</h2>
+                <p class="text-dim" style="font-size:12.5px;">Real bookmarks, watched videos &amp; test submissions</p>
+              </div>
+              <a href="subjects.html" class="text-link" style="font-size:13px;">Explore subjects</a>
+            </div>
+            <div id="recentActivityFeed"></div>
+          </div>
+
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Upcoming Exams</h2>
+                <p class="text-dim" style="font-size:12.5px;">Track your school, semester, or certification dates</p>
+              </div>
+              <span id="examCountBadge" class="badge badge-blue">0 upcoming</span>
+            </div>
+            <div id="upcomingExamsList" class="activity-list" style="margin-bottom:14px;"></div>
+            <form id="addExamReminderForm" style="display:flex; flex-wrap:wrap; gap:8px;" novalidate>
+              <input type="text" id="examTitleInput" class="form-control" placeholder="Exam name (e.g. Corporate Accounting)" style="flex:1; min-width:170px;" required>
+              <input type="date" id="examDateInput" class="form-control" style="width:155px;" required>
+              <button type="submit" class="btn btn-primary btn-sm">Add Exam</button>
+            </form>
+          </div>
+        </section>
+        <!-- Phase 4 Student Learning Analytics, Practice History & Improvement Plan -->
+        <section class="grid-2 fade-in" style="margin-top:20px;" aria-label="AI Practice History and Subject Performance">
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">AI Practice History</h2>
+                <p class="text-dim" style="font-size:12.5px;">Click any submission to review marks &amp; AI feedback</p>
+              </div>
+              <a href="practice-panel.html" class="btn btn-primary btn-sm">New Practice</a>
+            </div>
+            <div id="practiceHistoryPanel"></div>
+          </div>
+
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Weak Topics &amp; Improvement Focus</h2>
+                <p class="text-dim" style="font-size:12.5px;">Personalized practice areas based on your scores</p>
+              </div>
+            </div>
+            <div id="weakTopicsPanel"></div>
+          </div>
+        </section>
+
+        <section class="grid-2 fade-in" style="margin-top:20px;" aria-label="Recent Chapters and Saved Resources">
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Recently Studied Chapters</h2>
+                <p class="text-dim" style="font-size:12.5px;">Your 13-subject study trail</p>
+              </div>
+              <a href="subjects.html" class="btn btn-secondary btn-sm">Library</a>
+            </div>
+            <div id="recentChaptersList"></div>
+          </div>
+
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Saved Books, Notes &amp; Watched Videos</h2>
+                <p class="text-dim" style="font-size:12.5px;">Quick resume across all learning resources</p>
+              </div>
+            </div>
+            <div id="savedItemsSummaryPanel"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Saved Practice Attempt Feedback Drawer/Modal -->
+  <div id="practiceReviewBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <aside id="practiceReviewDrawer" class="subject-drawer" role="dialog" aria-modal="true" aria-labelledby="practiceReviewTitle" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <span id="practiceReviewBadge" class="badge badge-blue" style="margin-bottom:6px;">AI Practice Feedback</span>
+        <h2 id="practiceReviewTitle" style="font-size:19px; font-weight:750;">Evaluation Details</h2>
+      </div>
+      <button type="button" id="practiceReviewCloseBtn" class="btn-icon" aria-label="Close practice feedback">✕</button>
+    </div>
+    <div id="practiceReviewBody" class="drawer-body"></div>
+    <div class="drawer-footer">
+      <a id="practiceRetryLink" href="practice-panel.html" class="btn btn-primary" style="flex:1;">Retry in AI Practice Panel</a>
+    </div>
+  </aside>
+
+  <script src="js/data.js"></script>
+  <script src="js/library-data.js"></script>
+  <script src="js/formulas-data.js"></script>
+  <script src="js/curriculum-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ai-renderer.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>

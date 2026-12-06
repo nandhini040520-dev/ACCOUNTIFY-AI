@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Error Detective — Accountify AI</title>
+  <meta name="description" content="Submit your accounting solution to verify calculations, Debit/Credit rules, journal entries, and alternative valid methods.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div class="ai-module-grid fade-in">
+          <!-- Left Input Panel -->
+          <section class="card" aria-label="Submit Answer for Verification">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">AI Error Detective</h2>
+                <p class="text-dim" style="font-size:12.5px;">Checks calculations, Dr/Cr treatment, &amp; respects valid alternatives</p>
+              </div>
+              <div class="lang-selector" role="group" aria-label="Diagnostic Language">
+                <button type="button" class="lang-btn active" data-detective-lang="en" aria-pressed="true">EN</button>
+                <button type="button" class="lang-btn" data-detective-lang="ta" aria-pressed="false">தமிழ்</button>
+              </div>
+            </div>
+
+            <form id="detectiveForm" novalidate>
+              <div class="form-group">
+                <label for="detectiveTopicSelect" class="form-label">Accounting Topic</label>
+                <select id="detectiveTopicSelect" class="form-control">
+                  <option value="Auto-Detect">Auto-Detect Topic</option>
+                  <option value="Journal Entries">Journal Entries</option>
+                  <option value="Ledger Accounts">Ledger Accounts</option>
+                  <option value="Trial Balance">Trial Balance</option>
+                  <option value="Trading Account">Trading Account</option>
+                  <option value="Profit and Loss Account">Profit and Loss Account</option>
+                  <option value="Balance Sheet">Balance Sheet</option>
+                  <option value="Bank Reconciliation Statement">Bank Reconciliation Statement</option>
+                  <option value="Depreciation">Depreciation</option>
+                  <option value="Partnership Accounting">Partnership Accounting</option>
+                  <option value="Cost Accounting">Cost Accounting</option>
+                  <option value="Financial Ratios">Financial Ratios</option>
+                  <option value="GST Calculations">GST Calculations</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="detectiveQuestionInput" class="form-label">Original Accounting Question</label>
+                <textarea
+                  id="detectiveQuestionInput"
+                  class="form-control"
+                  rows="4"
+                  placeholder="Paste the exact textbook or exam question..."
+                  required
+                ></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="detectiveStudentAnswerInput" class="form-label">Your Submitted Answer / Working / Journal Entries</label>
+                <textarea
+                  id="detectiveStudentAnswerInput"
+                  class="form-control"
+                  rows="6"
+                  placeholder="Paste your Dr/Cr entries, calculations, or final answer here..."
+                  required
+                ></textarea>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                <button type="submit" id="detectiveSubmitBtn" class="btn btn-primary">
+                  <span>Inspect My Answer</span>
+                </button>
+                <button type="button" id="detectiveResetBtn" class="btn btn-ghost">Clear</button>
+              </div>
+            </form>
+
+            <div>
+              <span class="form-label" style="font-size:12px; color:var(--text-muted);">Try Sample Check Scenarios</span>
+              <div id="detectiveSamplesBar" style="display:flex; flex-wrap:wrap; gap:7px;"></div>
+            </div>
+          </section>
+
+          <!-- Right Diagnostic Report -->
+          <section class="card" aria-label="Error Detective Report" aria-live="polite">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Diagnostic Review &amp; Corrections</h2>
+                <p class="text-dim" style="font-size:12.5px;">Never marks correct answers wrong; distinguishes valid alternative methods</p>
+              </div>
+            </div>
+            <div id="detectiveResultArea">
+              <div style="padding:30px 18px; border-radius:10px; background:rgba(5,9,20,0.55); border:1px solid var(--border-subtle); text-align:center;">
+                <p class="text-secondary" style="font-size:14px;">
+                  Enter both the original accounting question and your worked answer on the left, then click <strong>Inspect My Answer</strong>.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ai-renderer.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/error-detective.js"></script>
+</body>
+</html>

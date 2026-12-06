@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Question Scanner — Accountify AI</title>
+  <meta name="description" content="Upload or capture accounting question photos, extract OCR text with Gemini Vision, edit and confirm before solving.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <!-- 4-Stage Guided Workflow Stepper -->
+        <section class="scanner-steps-bar fade-in" aria-label="Question Scanner Workflow">
+          <div id="scanStep1" class="scanner-step-pill active">
+            <span class="scanner-step-num">1</span>
+            <span>Upload / Capture Image</span>
+          </div>
+          <div id="scanStep2" class="scanner-step-pill">
+            <span class="scanner-step-num">2</span>
+            <span>Gemini Vision OCR</span>
+          </div>
+          <div id="scanStep3" class="scanner-step-pill">
+            <span class="scanner-step-num">3</span>
+            <span>Edit &amp; Confirm Question</span>
+          </div>
+          <div id="scanStep4" class="scanner-step-pill">
+            <span class="scanner-step-num">4</span>
+            <span>Verified AI Solution</span>
+          </div>
+        </section>
+
+        <div class="ai-module-grid fade-in">
+          <!-- Left: Image Upload, Camera Capture, Progress & Editable Confirmation -->
+          <section class="card" aria-label="Image Scanner Upload and Confirmation">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Question Image Input</h2>
+                <p class="text-dim" style="font-size:12.5px;">JPG, JPEG, or PNG up to 5 MB • OCR must be confirmed before solving</p>
+              </div>
+              <div class="lang-selector" role="group" aria-label="Explanation Language">
+                <button type="button" class="lang-btn active" data-scanner-lang="en" aria-pressed="true">EN</button>
+                <button type="button" class="lang-btn" data-scanner-lang="ta" aria-pressed="false">தமிழ்</button>
+              </div>
+            </div>
+
+            <div id="scannerValidationBanner" class="form-feedback" role="alert"></div>
+
+            <!-- Hidden file pickers -->
+            <input type="file" id="scannerFileInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="sr-only">
+            <input type="file" id="scannerMobileCameraInput" accept="image/jpeg,image/png" capture="environment" class="sr-only">
+
+            <div id="scannerDropzone" class="scanner-dropzone" tabindex="0" role="button" aria-label="Click or drag and drop a JPG, JPEG, or PNG accounting question image">
+              <div class="icon-box" style="margin:0 auto 10px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </div>
+              <strong style="display:block; font-size:14.5px; margin-bottom:4px;">Drop your accounting question photo here</strong>
+              <p class="text-muted" style="font-size:12.5px;">Supports JPG, JPEG, and PNG textbook or handwritten photos (max 5 MB)</p>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+              <button type="button" id="scannerBrowseBtn" class="btn btn-secondary btn-sm">Choose JPG / PNG</button>
+              <button type="button" id="scannerLiveCamBtn" class="btn btn-secondary btn-sm">Use Camera</button>
+              <button type="button" id="scannerMobileCamBtn" class="btn btn-ghost btn-sm">Device Camera Picker</button>
+            </div>
+
+            <!-- Live Camera Panel -->
+            <div id="scannerCameraBox" class="scanner-camera-box hidden">
+              <video id="scannerVideoEl" autoplay playsinline muted></video>
+              <div style="display:flex; gap:8px; margin-top:10px; justify-content:flex-end;">
+                <button type="button" id="scannerCaptureFrameBtn" class="btn btn-primary btn-sm">Capture Photo</button>
+                <button type="button" id="scannerCloseCamBtn" class="btn btn-ghost btn-sm">Cancel Camera</button>
+              </div>
+            </div>
+
+            <!-- Image Preview -->
+            <div id="scannerPreviewCard" class="hidden" style="margin-top:14px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <div style="min-width:0;">
+                  <strong id="scannerFileName" style="font-size:13px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></strong>
+                  <span id="scannerFileMeta" style="font-size:11.5px; color:var(--text-muted);"></span>
+                </div>
+                <button type="button" id="scannerRemoveBtn" class="btn btn-sm btn-ghost">Remove Image</button>
+              </div>
+              <div class="scanner-preview-frame">
+                <img id="scannerPreviewImg" alt="Preview of uploaded accounting question">
+              </div>
+              <div style="margin-top:12px;">
+                <button type="button" id="scannerExtractBtn" class="btn btn-primary btn-block">
+                  Extract Question Text (OCR)
+                </button>
+              </div>
+            </div>
+
+            <!-- Upload & Extraction Progress -->
+            <div id="scannerProgressWrap" class="upload-progress-wrap hidden" role="status" aria-live="polite">
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px;">
+                <span id="scannerProgressLabel">Uploading image securely...</span>
+                <span id="scannerProgressPct" class="mono">0%</span>
+              </div>
+              <div class="progress-bar-track">
+                <div id="scannerProgressFill" class="progress-bar-fill" style="width:0%;"></div>
+              </div>
+            </div>
+
+            <!-- Step 4–6: Editable Extracted Text + Explicit Student Confirmation -->
+            <div id="scannerConfirmPanel" class="hidden" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-subtle);">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                <strong style="font-size:14px;">Review &amp; Edit Extracted Question</strong>
+                <span id="scannerConfidenceBadge" class="badge badge-blue">OCR Ready</span>
+              </div>
+
+              <div id="scannerWarningsBox" class="ai-clarify-box hidden" style="margin-bottom:12px;"></div>
+
+              <div class="form-group">
+                <label for="scannerCategorySelect" class="form-label">Detected Topic Category</label>
+                <select id="scannerCategorySelect" class="form-control">
+                  <option value="Auto-Detect">Auto-Detect Domain</option>
+                  <option value="Journal Entries">Journal Entries</option>
+                  <option value="Ledger Accounts">Ledger Accounts</option>
+                  <option value="Trial Balance">Trial Balance</option>
+                  <option value="Trading Account">Trading Account</option>
+                  <option value="Profit and Loss Account">Profit and Loss Account</option>
+                  <option value="Balance Sheet">Balance Sheet</option>
+                  <option value="Bank Reconciliation Statement">Bank Reconciliation Statement</option>
+                  <option value="Depreciation">Depreciation</option>
+                  <option value="Partnership Accounting">Partnership Accounting</option>
+                  <option value="Cost Accounting">Cost Accounting</option>
+                  <option value="Financial Ratios">Financial Ratios</option>
+                  <option value="GST Calculations">GST Calculations</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="scannerExtractedInput" class="form-label">Extracted Text (Edit any misread numbers or wording)</label>
+                <textarea id="scannerExtractedInput" class="form-control" rows="6"></textarea>
+              </div>
+
+              <label class="checkbox-label" style="margin-bottom:14px; font-size:13px;">
+                <input type="checkbox" id="scannerConfirmCheckbox">
+                <span>I reviewed the extracted question &amp; numbers and confirm this is ready to solve.</span>
+              </label>
+
+              <button type="button" id="scannerSolveConfirmedBtn" class="btn btn-primary btn-block" disabled>
+                Confirm Question &amp; Solve
+              </button>
+            </div>
+          </section>
+
+          <!-- Right: Solution Output -->
+          <section class="card" aria-label="Scanned Problem Solution" aria-live="polite">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Solved Accounting Output</h2>
+                <p class="text-dim" style="font-size:12.5px;">Never auto-solves until you review and confirm the OCR text</p>
+              </div>
+              <a id="scannerFollowupLink" href="tutor.html" class="btn btn-sm btn-ghost hidden">Continue in AI Tutor →</a>
+            </div>
+            <div id="scannerResultArea">
+              <div style="padding:32px 18px; border-radius:10px; background:rgba(5,9,20,0.55); border:1px solid var(--border-subtle); text-align:center;">
+                <p class="text-secondary" style="font-size:14px;">
+                  <strong>Step 1:</strong> Upload or capture a JPG/PNG question photo.<br>
+                  <strong>Step 2:</strong> Extract text via Gemini Vision.<br>
+                  <strong>Step 3:</strong> Edit &amp; confirm the question.<br>
+                  <strong>Step 4:</strong> Receive your complete step-by-step accounting solution here.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ai-renderer.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/question-scanner.js"></script>
+</body>
+</html>

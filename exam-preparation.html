@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exam Preparation — Accountify AI</title>
+  <meta name="description" content="Database-connected Exam Preparation workspace on Accountify AI with Supabase PYQs, weak topics, mock tests, and exam reminders.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <section id="examPrepHero" class="coming-soon-hero fade-in"></section>
+
+        <section class="grid-2 fade-in" style="margin-top:20px; margin-bottom:22px;" aria-label="Live Weak Topics & Exam Readiness">
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Priority Weak Topics (Supabase Analytics)</h2>
+                <p class="text-dim" style="font-size:12.5px;">Computed directly from your <code>practice_attempts</code> and <code>test_attempts</code></p>
+              </div>
+              <a href="practice-panel.html" class="btn btn-primary btn-sm">Practice Weak Area</a>
+            </div>
+            <div id="examPrepWeakTopics"></div>
+          </div>
+
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Important PYQs, Mock Tests &amp; Exam Dates</h2>
+                <p class="text-dim" style="font-size:12.5px;">Live questions, timed tests &amp; your saved exam reminders</p>
+              </div>
+              <a href="mock-tests.html" class="btn btn-secondary btn-sm">All Mock Tests</a>
+            </div>
+            <div id="examPrepResourcesList"></div>
+          </div>
+        </section>
+
+        <section style="margin-bottom: 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <h2 style="font-size:17px; font-weight:700;">13-Subject Semester Revision Matrix</h2>
+            <p class="text-dim" style="font-size:12.5px;">Explore chapter units, open notes/books, or drill examination questions with AI.</p>
+          </div>
+          <span id="examPrepSubjectCount" class="badge badge-blue">Supabase Synced</span>
+        </section>
+
+        <section id="examPrepTopicsGrid" class="grid-4 fade-in" aria-label="Semester Exam Focus Topics"></section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/library-data.js"></script>
+  <script src="js/curriculum-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/exam-preparation.js"></script>
+</body>
+</html>

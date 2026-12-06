@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" fill="none" role="img" aria-label="Sample Journal Entry Practice Problem Sheet">
+  <rect width="640" height="380" rx="14" fill="#F8FAFC"/>
+  <rect x="16" y="16" width="608" height="348" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="16" y="16" width="608" height="46" rx="10" fill="#0F172A"/>
+  <rect x="16" y="52" width="608" height="10" fill="#0F172A"/>
+  <text x="36" y="45" fill="#F8FAFC" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">B.Com Semester II — Financial Accounting Practice Problem #14</text>
+  <text x="515" y="45" fill="#93C5FD" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">10 Marks</text>
+
+  <text x="36" y="96" fill="#0F172A" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Question:</text>
+  <text x="36" y="122" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">Pass necessary Journal Entries in the books of M/s Kaveri Traders for March 2026:</text>
+
+  <line x1="36" y1="142" x2="604" y2="142" stroke="#E2E8F0" stroke-width="1"/>
+
+  <text x="40" y="172" fill="#1E293B" font-family="Consolas, monospace" font-size="13">Mar 01  Started business with cash Rs. 2,50,000 and machinery Rs. 1,00,000</text>
+  <text x="40" y="204" fill="#1E293B" font-family="Consolas, monospace" font-size="13">Mar 05  Purchased goods from Arun for Rs. 40,000 at 10% trade discount</text>
+  <text x="40" y="236" fill="#1E293B" font-family="Consolas, monospace" font-size="13">Mar 12  Sold goods to Meena on credit Rs. 28,000</text>
+  <text x="40" y="268" fill="#1E293B" font-family="Consolas, monospace" font-size="13">Mar 18  Paid Arun Rs. 35,200 in full settlement of his account</text>
+  <text x="40" y="300" fill="#1E293B" font-family="Consolas, monospace" font-size="13">Mar 25  Paid office rent via bank transfer Rs. 12,000</text>
+
+  <rect x="36" y="324" width="215" height="24" rx="6" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="48" y="340" fill="#1D4ED8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="600">Sample Sheet for Image Upload Preview</text>
+</svg>

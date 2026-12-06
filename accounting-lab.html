@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practical Accounting Lab — Accountify AI</title>
+  <meta name="description" content="10 interactive accounting calculators: Journal, Ledger, Trial Balance, Cash Book, Trading, P&amp;L, Balance Sheet, BRS, Depreciation, and Ratio Analysis.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending" data-allow-guest="true">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div id="labStatusBanner" class="form-feedback" role="status" aria-live="polite"></div>
+
+        <!-- 10 Lab Modules Tabs -->
+        <nav id="labTabsNav" class="lab-tabs fade-in" aria-label="Practical Accounting Calculators"></nav>
+
+        <!-- Active Lab Tool Workspace -->
+        <section id="labWorkspace" class="fade-in" aria-live="polite"></section>
+
+        <!-- Supabase Saved Accounting Lab Runs -->
+        <section class="card fade-in" style="margin-top:20px;" aria-label="Saved Lab Worksheets in Supabase">
+          <div class="panel-header" style="flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2 class="panel-title">Saved Accounting Worksheets (Supabase Sync)</h2>
+              <p class="text-dim" style="font-size:12.5px;">Save your current journal entries, trial balance, cash book, or financial calculator runs permanently</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input type="text" id="labSaveTitleInput" class="form-control" placeholder="Worksheet title (optional)" style="width:220px;">
+              <button type="button" id="labSaveToDbBtn" class="btn btn-primary btn-sm">Save Current Worksheet</button>
+            </div>
+          </div>
+          <div id="labSavedRunsList"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/accounting-engine.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/accounting-lab.js"></script>
+</body>
+</html>

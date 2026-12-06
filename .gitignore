@@ -1,0 +1,40 @@
+# Environment & Local Secret Overrides
+.env
+.env.*
+!.env.example
+js/supabase-config.local.js
+*.pem
+*.key
+*.p12
+*service-role*
+*service_role*
+secrets*.json
+secrets*.txt
+
+# Supabase Local CLI & Temp
+.supabase/
+supabase/.temp/
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+out/
+.cache/
+.tmp/
+*.tmp
+*.temp
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

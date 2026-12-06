@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Accountancy Tutor — Accountify AI</title>
+  <meta name="description" content="Real-time Gemini AI Accountancy Tutor with English and Tamil explanations, follow-up memory, and Supabase chat history.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div class="tutor-workspace fade-in">
+          <!-- Chat History Panel -->
+          <section class="tutor-history-panel" aria-label="Conversation History">
+            <div class="tutor-history-header">
+              <div>
+                <strong style="font-size:14px; display:block;">Study History</strong>
+                <span id="tutorUsageBadge" style="font-size:11px; color:var(--text-muted);">Synced with Supabase</span>
+              </div>
+              <button type="button" id="newChatBtn" class="btn btn-sm btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>New Chat</span>
+              </button>
+            </div>
+            <div id="tutorHistoryList" class="tutor-history-list"></div>
+          </section>
+
+          <!-- Main Chat Stage -->
+          <section class="tutor-chat-panel" aria-label="AI Tutor Conversation">
+            <div class="tutor-chat-toolbar">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                <label for="tutorSubjectSelect" class="sr-only">Accountancy Subject</label>
+                <select id="tutorSubjectSelect" class="form-control filter-select" style="min-width:190px; padding:6px 10px; font-size:12.5px;">
+                  <option value="General Accountancy">General Accountancy</option>
+                  <option value="Financial Accounting">Financial Accounting</option>
+                  <option value="Corporate Accounting">Corporate Accounting</option>
+                  <option value="Cost Accounting">Cost Accounting</option>
+                  <option value="Management Accounting">Management Accounting</option>
+                  <option value="Partnership Accounting">Partnership Accounting</option>
+                  <option value="Taxation and GST">Taxation &amp; GST</option>
+                  <option value="Auditing">Auditing</option>
+                  <option value="Financial Management">Financial Management</option>
+                </select>
+                <span class="badge badge-green" title="Powered by Google Gemini via Supabase Edge Functions">
+                  Gemini AI • Live
+                </span>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                <a href="solver.html" class="btn btn-sm btn-ghost">Problem Solver</a>
+                <a href="question-scanner.html" class="btn btn-sm btn-ghost">Scan Question</a>
+                <a href="error-detective.html" class="btn btn-sm btn-ghost">Error Detective</a>
+                <button type="button" id="clearChatBtn" class="btn btn-sm btn-secondary" title="Clear messages in active chat">
+                  Clear Chat
+                </button>
+                <div id="langSelectGroup" class="lang-selector" role="group" aria-label="Explanation language selector">
+                  <button type="button" class="lang-btn active" data-lang="en" aria-pressed="true">English</button>
+                  <button type="button" class="lang-btn" data-lang="ta" aria-pressed="false">தமிழ் (Tamil)</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Messages Stream -->
+            <div id="tutorMessages" class="tutor-messages" aria-live="polite"></div>
+
+            <!-- Example Questions -->
+            <div id="examplePromptsBar" class="example-prompts-bar" aria-label="Example accounting questions"></div>
+
+            <!-- Composer -->
+            <form id="tutorComposerForm" class="tutor-composer">
+              <div class="composer-input-row">
+                <a
+                  href="question-scanner.html"
+                  class="btn btn-secondary"
+                  title="Scan a printed or handwritten accounting question photo"
+                  aria-label="Open Question Scanner"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                    <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                    <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                    <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                    <line x1="7" y1="12" x2="17" y2="12"></line>
+                  </svg>
+                  <span>Scan Image</span>
+                </a>
+
+                <label for="tutorQuestionInput" class="sr-only">Ask an accountancy question</label>
+                <textarea
+                  id="tutorQuestionInput"
+                  class="composer-textarea"
+                  rows="1"
+                  placeholder="Ask your Accountancy Professor about Journal Entries, Depreciation, BRS, GST, or follow up..."
+                ></textarea>
+
+                <button type="submit" id="tutorSendBtn" class="btn btn-primary">
+                  <span>Send</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                  </svg>
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ai-renderer.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/tutor.js"></script>
+</body>
+</html>

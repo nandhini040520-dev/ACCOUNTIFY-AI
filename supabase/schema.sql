@@ -1,0 +1,1085 @@
+-- ============================================================================
+-- Accountify AI — Complete Master Database Schema, RLS, Storage & Realtime
+-- Safe & Idempotent for your EXISTING Supabase project:
+--   • Uses CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS
+--   • Never deletes existing production tables or student records
+--   • Run in Supabase Dashboard -> SQL Editor
+-- ============================================================================
+
+-- 1. Student & Admin Profiles (1:1 with auth.users)
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL DEFAULT '',
+  college_name TEXT NOT NULL DEFAULT '',
+  degree TEXT NOT NULL DEFAULT '',
+  department TEXT NOT NULL DEFAULT '',
+  academic_year TEXT NOT NULL DEFAULT '',
+  current_semester TEXT NOT NULL DEFAULT '',
+  learner_category TEXT NOT NULL DEFAULT 'college' CHECK (learner_category IN ('school', 'college', 'professional')),
+  preferred_language TEXT NOT NULL DEFAULT 'en' CHECK (preferred_language IN ('en', 'ta')),
+  role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+  subscription_tier TEXT NOT NULL DEFAULT 'free' CHECK (subscription_tier IN ('free', 'premium')),
+  subscription_status TEXT NOT NULL DEFAULT 'inactive' CHECK (subscription_status IN ('inactive', 'active', 'past_due', 'cancelled')),
+  account_status TEXT NOT NULL DEFAULT 'active' CHECK (account_status IN ('active', 'suspended')),
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Safe column upgrades for existing projects
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS learner_category TEXT NOT NULL DEFAULT 'college';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS preferred_language TEXT NOT NULL DEFAULT 'en';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'student';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscription_tier TEXT NOT NULL DEFAULT 'free';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscription_status TEXT NOT NULL DEFAULT 'inactive';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_semester TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'active';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'profiles_account_status_check') THEN
+    ALTER TABLE public.profiles ADD CONSTRAINT profiles_account_status_check CHECK (account_status IN ('active', 'suspended'));
+  END IF;
+END $$;
+
+COMMENT ON TABLE public.profiles IS 'Authenticated Accountify AI student/admin profiles synced 1:1 with auth.users.';
+
+-- 2. Shared Timestamp & Security Helper Functions
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND role = 'admin'
+      AND COALESCE(account_status, 'active') = 'active'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.has_premium_access()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND COALESCE(account_status, 'active') = 'active'
+      AND (
+        role = 'admin'
+        OR (subscription_tier = 'premium' AND subscription_status = 'active')
+      )
+  );
+$$;
+
+-- Prevent students from escalating role, subscription, or status via profile UPDATE
+CREATE OR REPLACE FUNCTION public.protect_sensitive_profile_columns()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
+    IF NEW.role IS DISTINCT FROM OLD.role
+       OR NEW.subscription_tier IS DISTINCT FROM OLD.subscription_tier
+       OR NEW.subscription_status IS DISTINCT FROM OLD.subscription_status
+       OR NEW.account_status IS DISTINCT FROM OLD.account_status THEN
+      RAISE EXCEPTION 'Unauthorized modification of protected profile fields (role/subscription/status)';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
+CREATE TRIGGER trg_profiles_updated_at
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_profiles_protect_sensitive ON public.profiles;
+CREATE TRIGGER trg_profiles_protect_sensitive
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_sensitive_profile_columns();
+
+-- 3. Auto-Create Profile Trigger on auth.users Signup (always initializes role='student')
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_category TEXT;
+  v_lang TEXT;
+BEGIN
+  v_category := COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'learner_category'), ''), 'college');
+  IF v_category NOT IN ('school', 'college', 'professional') THEN
+    v_category := 'college';
+  END IF;
+
+  v_lang := COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'preferred_language'), ''), 'en');
+  IF v_lang NOT IN ('en', 'ta') THEN
+    v_lang := 'en';
+  END IF;
+
+  INSERT INTO public.profiles (
+    id,
+    full_name,
+    college_name,
+    degree,
+    department,
+    academic_year,
+    current_semester,
+    learner_category,
+    preferred_language,
+    role,
+    subscription_tier,
+    subscription_status,
+    account_status
+  )
+  VALUES (
+    NEW.id,
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'full_name'), ''), ''),
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'college_name'), ''), ''),
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'degree'), ''), ''),
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'department'), ''), ''),
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'academic_year'), ''), ''),
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'current_semester'), ''), ''),
+    v_category,
+    v_lang,
+    'student',
+    'free',
+    'inactive',
+    'active'
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_new_user();
+
+REVOKE ALL ON public.profiles FROM PUBLIC;
+REVOKE ALL ON public.profiles FROM anon;
+REVOKE INSERT, DELETE ON public.profiles FROM authenticated;
+GRANT SELECT, UPDATE ON public.profiles TO authenticated;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students can view own profile" ON public.profiles;
+CREATE POLICY "Students can view own profile"
+  ON public.profiles FOR SELECT TO authenticated
+  USING (auth.uid() = id OR public.is_admin());
+
+DROP POLICY IF EXISTS "Students can update own profile" ON public.profiles;
+CREATE POLICY "Students can update own profile"
+  ON public.profiles FOR UPDATE TO authenticated
+  USING (auth.uid() = id OR public.is_admin())
+  WITH CHECK (auth.uid() = id OR public.is_admin());
+
+-- ============================================================================
+-- 4. Curriculum & Content Catalog Tables
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.learning_subjects (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  name_ta TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL DEFAULT 'college' CHECK (audience IN ('school', 'college', 'professional', 'all')),
+  level_label TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  description_ta TEXT NOT NULL DEFAULT '',
+  icon_name TEXT NOT NULL DEFAULT 'book-open',
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.chapters (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  chapter_key TEXT NOT NULL DEFAULT '',
+  unit_number INT NOT NULL DEFAULT 1,
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL DEFAULT 'college' CHECK (audience IN ('school', 'college', 'professional', 'all')),
+  intro_en TEXT NOT NULL DEFAULT '',
+  intro_ta TEXT NOT NULL DEFAULT '',
+  topics_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  explanation_en TEXT NOT NULL DEFAULT '',
+  explanation_ta TEXT NOT NULL DEFAULT '',
+  definitions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  concepts_en TEXT NOT NULL DEFAULT '',
+  concepts_ta TEXT NOT NULL DEFAULT '',
+  formulas_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  practical_example_en TEXT NOT NULL DEFAULT '',
+  practical_example_ta TEXT NOT NULL DEFAULT '',
+  exam_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  practice_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS chapter_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS intro_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS intro_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS topics_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS explanation_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS explanation_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS definitions_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS concepts_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS concepts_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS formulas_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS practical_example_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS practical_example_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS exam_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.chapters ADD COLUMN IF NOT EXISTS practice_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+CREATE TABLE IF NOT EXISTS public.lessons (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  chapter_id UUID REFERENCES public.chapters(id) ON DELETE CASCADE,
+  lesson_order INT NOT NULL DEFAULT 1,
+  title_en TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  summary_en TEXT NOT NULL DEFAULT '',
+  summary_ta TEXT NOT NULL DEFAULT '',
+  body_en TEXT NOT NULL DEFAULT '',
+  body_ta TEXT NOT NULL DEFAULT '',
+  difficulty TEXT NOT NULL DEFAULT 'beginner' CHECK (difficulty IN ('beginner', 'intermediate', 'advanced')),
+  estimated_minutes INT NOT NULL DEFAULT 15,
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.notes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  chapter_id UUID REFERENCES public.chapters(id) ON DELETE SET NULL,
+  chapter_name TEXT NOT NULL DEFAULT '',
+  unit_label TEXT NOT NULL DEFAULT 'Unit 1',
+  topic TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  note_type TEXT NOT NULL DEFAULT 'text' CHECK (note_type IN ('pdf', 'text', 'handwritten', 'important', 'pyq')),
+  marks_weightage INT CHECK (marks_weightage IN (2, 5, 10, 16)),
+  audience TEXT NOT NULL DEFAULT 'college' CHECK (audience IN ('school', 'college', 'professional', 'all')),
+  content_en TEXT NOT NULL DEFAULT '',
+  content_ta TEXT NOT NULL DEFAULT '',
+  pdf_path TEXT DEFAULT '',
+  pdf_url TEXT DEFAULT '',
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.formulas (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT DEFAULT '',
+  category TEXT NOT NULL,
+  audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('school', 'college', 'professional', 'all')),
+  name_en TEXT NOT NULL,
+  name_ta TEXT NOT NULL DEFAULT '',
+  expression TEXT NOT NULL,
+  variables_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  when_to_use_en TEXT NOT NULL DEFAULT '',
+  when_to_use_ta TEXT NOT NULL DEFAULT '',
+  explanation_en TEXT NOT NULL DEFAULT '',
+  explanation_ta TEXT NOT NULL DEFAULT '',
+  steps_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  worked_example TEXT NOT NULL DEFAULT '',
+  practical_example_en TEXT NOT NULL DEFAULT '',
+  practical_example_ta TEXT NOT NULL DEFAULT '',
+  common_mistakes_en TEXT NOT NULL DEFAULT '',
+  common_mistakes_ta TEXT NOT NULL DEFAULT '',
+  practice_question TEXT NOT NULL DEFAULT '',
+  practice_answer NUMERIC,
+  practice_unit TEXT DEFAULT '',
+  final_answer_text TEXT NOT NULL DEFAULT '',
+  practice_solution TEXT DEFAULT '',
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS subject_id TEXT DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS when_to_use_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS when_to_use_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS steps_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS practical_example_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS practical_example_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS common_mistakes_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS common_mistakes_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS final_answer_text TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS public.solved_examples (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  chapter_id UUID REFERENCES public.chapters(id) ON DELETE SET NULL,
+  method_name TEXT NOT NULL,
+  title_en TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  question_en TEXT NOT NULL,
+  question_ta TEXT NOT NULL DEFAULT '',
+  working_steps_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  table_json JSONB,
+  final_answer TEXT NOT NULL DEFAULT '',
+  explanation_en TEXT NOT NULL DEFAULT '',
+  explanation_ta TEXT NOT NULL DEFAULT '',
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.videos (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  chapter_name TEXT NOT NULL DEFAULT '',
+  playlist_name TEXT NOT NULL DEFAULT '',
+  playlist_url TEXT NOT NULL DEFAULT '',
+  channel_name TEXT NOT NULL DEFAULT '',
+  thumbnail_url TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  description_ta TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta')),
+  audience TEXT NOT NULL DEFAULT 'college' CHECK (audience IN ('school', 'college', 'professional', 'all')),
+  level TEXT NOT NULL DEFAULT 'beginner',
+  video_category TEXT NOT NULL DEFAULT 'concept',
+  youtube_url TEXT NOT NULL,
+  duration_label TEXT NOT NULL DEFAULT '12:00',
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS channel_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS thumbnail_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS playlist_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS level TEXT NOT NULL DEFAULT 'beginner';
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS video_category TEXT NOT NULL DEFAULT 'concept';
+
+CREATE TABLE IF NOT EXISTS public.study_materials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  material_kind TEXT NOT NULL DEFAULT 'book' CHECK (material_kind IN ('book', 'pdf', 'standard', 'exam_guide')),
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  author TEXT NOT NULL DEFAULT '',
+  publisher_source TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta', 'bilingual')),
+  audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('school', 'college', 'professional', 'all')),
+  description_en TEXT NOT NULL DEFAULT '',
+  description_ta TEXT NOT NULL DEFAULT '',
+  license_type TEXT NOT NULL DEFAULT 'Open Educational Resource (OER)',
+  online_read_url TEXT NOT NULL DEFAULT '',
+  pdf_url TEXT NOT NULL DEFAULT '',
+  storage_bucket TEXT NOT NULL DEFAULT 'books',
+  storage_path TEXT NOT NULL DEFAULT '',
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.study_materials ADD COLUMN IF NOT EXISTS storage_bucket TEXT NOT NULL DEFAULT 'books';
+
+CREATE TABLE IF NOT EXISTS public.uploaded_files (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  bucket_id TEXT NOT NULL CHECK (bucket_id IN ('study-materials', 'books', 'notes', 'images', 'documents')),
+  storage_path TEXT NOT NULL,
+  original_filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  file_size_bytes BIGINT NOT NULL DEFAULT 0,
+  material_kind TEXT NOT NULL DEFAULT 'pdf' CHECK (material_kind IN ('book', 'pdf', 'note', 'image', 'document')),
+  subject_id TEXT DEFAULT '',
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  uploaded_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (bucket_id, storage_path)
+);
+
+CREATE TABLE IF NOT EXISTS public.mock_tests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  test_type TEXT NOT NULL DEFAULT 'topic' CHECK (test_type IN ('topic', 'unit', 'full_syllabus', 'semester')),
+  audience TEXT NOT NULL DEFAULT 'college' CHECK (audience IN ('school', 'college', 'professional', 'all')),
+  duration_minutes INT NOT NULL DEFAULT 15,
+  total_marks INT NOT NULL DEFAULT 10,
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.questions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_id UUID NOT NULL REFERENCES public.mock_tests(id) ON DELETE CASCADE,
+  question_type TEXT NOT NULL DEFAULT 'mcq' CHECK (question_type IN ('mcq', 'true_false', 'fill_blank')),
+  prompt_en TEXT NOT NULL,
+  prompt_ta TEXT NOT NULL DEFAULT '',
+  options_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  correct_answer TEXT NOT NULL,
+  explanation_en TEXT NOT NULL DEFAULT '',
+  explanation_ta TEXT NOT NULL DEFAULT '',
+  marks INT NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.practice_questions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  chapter_id UUID REFERENCES public.chapters(id) ON DELETE SET NULL,
+  chapter_name TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  question_en TEXT NOT NULL,
+  question_ta TEXT NOT NULL DEFAULT '',
+  max_marks INT NOT NULL DEFAULT 10 CHECK (max_marks BETWEEN 1 AND 100),
+  marking_rubric_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  expected_solution_en TEXT NOT NULL DEFAULT '',
+  expected_solution_ta TEXT NOT NULL DEFAULT '',
+  difficulty TEXT NOT NULL DEFAULT 'intermediate' CHECK (difficulty IN ('beginner', 'intermediate', 'advanced')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 5. Student Activity, Progress, Practice, Accounting Lab, AI & Analytics Tables
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.user_bookmarks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  item_type TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, item_type, item_id)
+);
+
+-- Safely widen user_bookmarks.item_type to support notes, videos, formulas, books & materials
+ALTER TABLE public.user_bookmarks DROP CONSTRAINT IF EXISTS user_bookmarks_item_type_check;
+ALTER TABLE public.user_bookmarks
+  ADD CONSTRAINT user_bookmarks_item_type_check
+  CHECK (item_type IN ('note', 'video', 'formula', 'material', 'book', 'lesson', 'solved_example'));
+
+CREATE TABLE IF NOT EXISTS public.video_progress (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL,
+  completed BOOLEAN NOT NULL DEFAULT TRUE,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, video_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.test_attempts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  test_id TEXT NOT NULL,
+  test_title TEXT NOT NULL DEFAULT '',
+  subject_id TEXT NOT NULL DEFAULT '',
+  score NUMERIC NOT NULL DEFAULT 0,
+  total_marks NUMERIC NOT NULL DEFAULT 0,
+  percentage NUMERIC NOT NULL DEFAULT 0,
+  time_taken_seconds INT NOT NULL DEFAULT 0,
+  answers_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.practice_attempts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL DEFAULT '',
+  chapter_name TEXT NOT NULL DEFAULT '',
+  question_text TEXT NOT NULL,
+  student_answer TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta')),
+  max_marks NUMERIC NOT NULL DEFAULT 10,
+  marks_obtained NUMERIC NOT NULL DEFAULT 0,
+  percentage NUMERIC NOT NULL DEFAULT 0,
+  evaluation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ai_provider TEXT NOT NULL DEFAULT 'gemini',
+  ai_model TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.student_progress (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  chapter_key TEXT NOT NULL,
+  chapter_title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'started' CHECK (status IN ('started', 'completed')),
+  progress_percent INT NOT NULL DEFAULT 0 CHECK (progress_percent BETWEEN 0 AND 100),
+  last_studied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, subject_id, chapter_key)
+);
+
+CREATE TABLE IF NOT EXISTS public.accounting_lab_runs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  tool_key TEXT NOT NULL CHECK (tool_key IN ('journal', 'ledger', 'trial_balance', 'cash_book', 'trading', 'pnl', 'balance_sheet', 'brs', 'depreciation', 'ratios')),
+  title TEXT NOT NULL DEFAULT '',
+  input_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  output_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.student_exam_reminders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  subject_name TEXT NOT NULL DEFAULT '',
+  exam_date DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  plan_code TEXT NOT NULL DEFAULT 'free' CHECK (plan_code IN ('free', 'premium_monthly', 'premium_semester', 'premium_annual')),
+  status TEXT NOT NULL DEFAULT 'inactive' CHECK (status IN ('inactive', 'pending_verification', 'active', 'cancelled', 'expired')),
+  provider TEXT DEFAULT '',
+  provider_payment_id TEXT DEFAULT '',
+  verified_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_conversations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT 'New Study Session',
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta')),
+  subject TEXT NOT NULL DEFAULT 'General Accountancy',
+  mode TEXT NOT NULL DEFAULT 'tutor' CHECK (mode IN ('tutor', 'solver', 'scanner', 'error_detective')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES public.ai_conversations(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  question TEXT NOT NULL DEFAULT '',
+  response TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta')),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_usage (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  request_type TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'success' CHECK (status IN ('pending', 'success', 'rate_limited', 'error')),
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.ai_usage DROP CONSTRAINT IF EXISTS ai_usage_request_type_check;
+ALTER TABLE public.ai_usage
+  ADD CONSTRAINT ai_usage_request_type_check
+  CHECK (request_type IN ('ai-tutor', 'ai-accounting-solver', 'ai-question-scanner', 'ai-error-detective', 'ai-practice-evaluator'));
+
+CREATE TABLE IF NOT EXISTS public.login_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_email TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'student',
+  user_agent TEXT NOT NULL DEFAULT '',
+  logged_in_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.admin_activity (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  action_type TEXT NOT NULL,
+  target_table TEXT NOT NULL DEFAULT '',
+  target_id TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  details_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Compatibility Views (preserves canonical aliases without duplicating tables)
+CREATE OR REPLACE VIEW public.subjects AS SELECT * FROM public.learning_subjects;
+CREATE OR REPLACE VIEW public.youtube_videos AS SELECT * FROM public.videos;
+CREATE OR REPLACE VIEW public.test_results AS SELECT * FROM public.test_attempts;
+
+-- Keep parent AI conversation timestamp updated automatically
+CREATE OR REPLACE FUNCTION public.touch_ai_conversation_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.ai_conversations
+  SET updated_at = NOW()
+  WHERE id = NEW.conversation_id
+    AND user_id = NEW.user_id;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_ai_messages_touch_conversation ON public.ai_messages;
+CREATE TRIGGER trg_ai_messages_touch_conversation
+  AFTER INSERT ON public.ai_messages
+  FOR EACH ROW
+  EXECUTE FUNCTION public.touch_ai_conversation_updated_at();
+
+-- Attach updated_at triggers safely across all mutable tables
+DO $$
+DECLARE
+  tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY[
+    'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas', 'solved_examples',
+    'videos', 'study_materials', 'mock_tests', 'practice_questions',
+    'student_progress', 'accounting_lab_runs', 'subscriptions', 'ai_conversations'
+  ]
+  LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS trg_%s_updated_at ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE TRIGGER trg_%s_updated_at BEFORE UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();', tbl, tbl);
+  END LOOP;
+END $$;
+
+-- ============================================================================
+-- 6. Performance Indexes
+-- ============================================================================
+CREATE INDEX IF NOT EXISTS idx_chapters_subject ON public.chapters (subject_id, unit_number);
+CREATE INDEX IF NOT EXISTS idx_lessons_subject ON public.lessons (subject_id, lesson_order);
+CREATE INDEX IF NOT EXISTS idx_notes_subject ON public.notes (subject_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_videos_subject_lang ON public.videos (subject_id, language);
+CREATE INDEX IF NOT EXISTS idx_solved_examples_subject ON public.solved_examples (subject_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_study_materials_subject_kind ON public.study_materials (subject_id, material_kind);
+CREATE INDEX IF NOT EXISTS idx_uploaded_files_bucket ON public.uploaded_files (bucket_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_practice_questions_subject ON public.practice_questions (subject_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_practice_attempts_user_created ON public.practice_attempts (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_practice_attempts_subject ON public.practice_attempts (user_id, subject_id);
+CREATE INDEX IF NOT EXISTS idx_test_attempts_user_created ON public.test_attempts (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_student_progress_user_recent ON public.student_progress (user_id, last_studied_at DESC);
+CREATE INDEX IF NOT EXISTS idx_lab_runs_user_tool ON public.accounting_lab_runs (user_id, tool_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_conversations_user_updated ON public.ai_conversations (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_conv_created ON public.ai_messages (conversation_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_user_type_created ON public.ai_usage (user_id, request_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_login_history_user_time ON public.login_history (user_id, logged_in_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_activity_recent ON public.admin_activity (created_at DESC);
+
+-- ============================================================================
+-- 7. Row Level Security (RLS) Policies & Grants
+-- ============================================================================
+
+-- Catalog tables: authenticated read, admin write
+DO $$
+DECLARE
+  tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY[
+    'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas',
+    'solved_examples', 'videos', 'study_materials', 'mock_tests', 'practice_questions'
+  ]
+  LOOP
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated;', tbl);
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
+
+    EXECUTE format('DROP POLICY IF EXISTS "Authenticated users read %s" ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE POLICY "Authenticated users read %s" ON public.%I FOR SELECT TO authenticated USING (true);', tbl, tbl);
+
+    EXECUTE format('DROP POLICY IF EXISTS "Admins manage %s" ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE POLICY "Admins manage %s" ON public.%I FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());', tbl, tbl);
+  END LOOP;
+END $$;
+
+-- Uploaded files metadata: authenticated read (respecting premium flag), admin write
+REVOKE ALL ON public.uploaded_files FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.uploaded_files TO authenticated;
+ALTER TABLE public.uploaded_files ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users read uploaded files metadata" ON public.uploaded_files;
+CREATE POLICY "Authenticated users read uploaded files metadata"
+  ON public.uploaded_files FOR SELECT TO authenticated
+  USING (public.is_admin() OR NOT is_premium OR public.has_premium_access());
+
+DROP POLICY IF EXISTS "Admins manage uploaded files metadata" ON public.uploaded_files;
+CREATE POLICY "Admins manage uploaded files metadata"
+  ON public.uploaded_files FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- Questions: free test questions readable by authenticated; premium requires premium/admin
+REVOKE ALL ON public.questions FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.questions TO authenticated;
+ALTER TABLE public.questions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students read allowed questions" ON public.questions;
+CREATE POLICY "Students read allowed questions"
+  ON public.questions FOR SELECT TO authenticated
+  USING (
+    public.is_admin()
+    OR EXISTS (
+      SELECT 1 FROM public.mock_tests t
+      WHERE t.id = questions.test_id
+        AND (t.is_premium = FALSE OR public.has_premium_access())
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins manage questions" ON public.questions;
+CREATE POLICY "Admins manage questions"
+  ON public.questions FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- Student-owned activity tables: strictly own rows (admins may view aggregate analytics where permitted)
+DO $$
+DECLARE
+  tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY['user_bookmarks', 'student_exam_reminders', 'accounting_lab_runs', 'student_progress']
+  LOOP
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated;', tbl);
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
+
+    EXECUTE format('DROP POLICY IF EXISTS "Users manage own %s" ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE POLICY "Users manage own %s" ON public.%I FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);', tbl, tbl);
+  END LOOP;
+END $$;
+
+DO $$
+DECLARE
+  tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY['video_progress', 'test_attempts', 'practice_attempts']
+  LOOP
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated;', tbl);
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
+
+    EXECUTE format('DROP POLICY IF EXISTS "Students or admins read %s" ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE POLICY "Students or admins read %s" ON public.%I FOR SELECT TO authenticated USING (auth.uid() = user_id OR public.is_admin());', tbl, tbl);
+
+    EXECUTE format('DROP POLICY IF EXISTS "Students write own %s" ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE POLICY "Students write own %s" ON public.%I FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);', tbl, tbl);
+
+    EXECUTE format('DROP POLICY IF EXISTS "Students update own %s" ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE POLICY "Students update own %s" ON public.%I FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);', tbl, tbl);
+
+    EXECUTE format('DROP POLICY IF EXISTS "Students or admins delete %s" ON public.%I;', tbl, tbl);
+    EXECUTE format('CREATE POLICY "Students or admins delete %s" ON public.%I FOR DELETE TO authenticated USING (auth.uid() = user_id OR public.is_admin());', tbl, tbl);
+  END LOOP;
+END $$;
+
+-- AI conversations & messages: strictly owning student only
+REVOKE ALL ON public.ai_conversations FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.ai_conversations TO authenticated;
+ALTER TABLE public.ai_conversations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students manage own ai conversations" ON public.ai_conversations;
+CREATE POLICY "Students manage own ai conversations"
+  ON public.ai_conversations FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+REVOKE ALL ON public.ai_messages FROM PUBLIC, anon;
+GRANT SELECT, INSERT, DELETE ON public.ai_messages TO authenticated;
+ALTER TABLE public.ai_messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students manage own ai messages" ON public.ai_messages;
+CREATE POLICY "Students manage own ai messages"
+  ON public.ai_messages FOR ALL TO authenticated
+  USING (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.ai_conversations c
+      WHERE c.id = ai_messages.conversation_id
+        AND c.user_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.ai_conversations c
+      WHERE c.id = ai_messages.conversation_id
+        AND c.user_id = auth.uid()
+    )
+  );
+
+-- ai_usage: students read own, admins read stats; writes strictly via Edge Functions
+REVOKE ALL ON public.ai_usage FROM PUBLIC, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.ai_usage FROM authenticated;
+GRANT SELECT ON public.ai_usage TO authenticated;
+ALTER TABLE public.ai_usage ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students or admins view ai usage" ON public.ai_usage;
+CREATE POLICY "Students or admins view ai usage"
+  ON public.ai_usage FOR SELECT TO authenticated
+  USING (auth.uid() = user_id OR public.is_admin());
+
+-- login_history: user logs own logins; admins view audit log
+REVOKE ALL ON public.login_history FROM PUBLIC, anon;
+GRANT SELECT, INSERT ON public.login_history TO authenticated;
+ALTER TABLE public.login_history ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students view own login history or admin" ON public.login_history;
+CREATE POLICY "Students view own login history or admin"
+  ON public.login_history FOR SELECT TO authenticated
+  USING (auth.uid() = user_id OR public.is_admin());
+
+DROP POLICY IF EXISTS "Students insert own login event" ON public.login_history;
+CREATE POLICY "Students insert own login event"
+  ON public.login_history FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+-- subscriptions: read-only for owning student or admin
+REVOKE ALL ON public.subscriptions FROM PUBLIC, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.subscriptions FROM authenticated;
+GRANT SELECT ON public.subscriptions TO authenticated;
+ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students view own subscriptions" ON public.subscriptions;
+CREATE POLICY "Students view own subscriptions"
+  ON public.subscriptions FOR SELECT TO authenticated
+  USING (auth.uid() = user_id OR public.is_admin());
+
+-- admin_activity: strictly Admin-only
+REVOKE ALL ON public.admin_activity FROM PUBLIC, anon;
+GRANT SELECT, INSERT ON public.admin_activity TO authenticated;
+ALTER TABLE public.admin_activity ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins manage admin_activity" ON public.admin_activity;
+CREATE POLICY "Admins manage admin_activity"
+  ON public.admin_activity FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- ============================================================================
+-- 8. Server-Side Admin Analytics RPC (Strictly is_admin())
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.admin_get_platform_stats()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Forbidden: Administrator role required.';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'total_students', (SELECT COUNT(*) FROM public.profiles WHERE role = 'student'),
+    'total_admins', (SELECT COUNT(*) FROM public.profiles WHERE role = 'admin'),
+    'active_users_7d', (SELECT COUNT(DISTINCT user_id) FROM public.login_history WHERE logged_in_at >= NOW() - INTERVAL '7 days'),
+    'total_logins', (SELECT COUNT(*) FROM public.login_history),
+    'total_practice_attempts', (SELECT COUNT(*) FROM public.practice_attempts),
+    'total_test_attempts', (SELECT COUNT(*) FROM public.test_attempts),
+    'total_lab_runs', (SELECT COUNT(*) FROM public.accounting_lab_runs),
+    'avg_test_percentage', COALESCE((SELECT ROUND(AVG(percentage), 1) FROM public.test_attempts), 0),
+    'avg_practice_percentage', COALESCE((SELECT ROUND(AVG(percentage), 1) FROM public.practice_attempts), 0),
+    'total_notes', (SELECT COUNT(*) FROM public.notes),
+    'total_books', (SELECT COUNT(*) FROM public.study_materials),
+    'total_uploaded_files', (SELECT COUNT(*) FROM public.uploaded_files),
+    'total_videos', (SELECT COUNT(*) FROM public.videos),
+    'total_formulas', (SELECT COUNT(*) FROM public.formulas),
+    'total_ai_requests', (SELECT COUNT(*) FROM public.ai_usage),
+    'ai_requests_24h', (SELECT COUNT(*) FROM public.ai_usage WHERE created_at >= NOW() - INTERVAL '24 hours')
+  ) INTO v_result;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_get_platform_stats() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_get_platform_stats() TO authenticated;
+
+-- ============================================================================
+-- 9. Supabase Storage Buckets & Strict Security Policies
+--    Private buckets: study-materials, books, notes, images, documents
+-- ============================================================================
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES
+  ('study-materials', 'study-materials', FALSE, 15728640, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'text/plain']),
+  ('books', 'books', FALSE, 15728640, ARRAY['application/pdf', 'application/epub+zip']),
+  ('notes', 'notes', FALSE, 15728640, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'text/plain']),
+  ('images', 'images', FALSE, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp']),
+  ('documents', 'documents', FALSE, 15728640, ARRAY['application/pdf', 'text/plain', 'text/csv'])
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "Authenticated users read educational storage" ON storage.objects;
+DROP POLICY IF EXISTS "Authenticated users read study materials" ON storage.objects;
+CREATE POLICY "Authenticated users read educational storage"
+  ON storage.objects FOR SELECT TO authenticated
+  USING (
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents')
+    AND (
+      public.is_admin()
+      OR name NOT LIKE 'premium/%'
+      OR public.has_premium_access()
+    )
+  );
+
+DROP POLICY IF EXISTS "Authenticated users read own or admin images" ON storage.objects;
+CREATE POLICY "Authenticated users read own or admin images"
+  ON storage.objects FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'images'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = auth.uid()::text
+      OR name LIKE 'public/%'
+    )
+  );
+
+DROP POLICY IF EXISTS "Users upload own scanner images" ON storage.objects;
+CREATE POLICY "Users upload own scanner images"
+  ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'images'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS "Users delete own images or admins delete any" ON storage.objects;
+CREATE POLICY "Users delete own images or admins delete any"
+  ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'images'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins manage educational buckets insert" ON storage.objects;
+DROP POLICY IF EXISTS "Admins upload study materials" ON storage.objects;
+CREATE POLICY "Admins manage educational buckets insert"
+  ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents')
+    AND public.is_admin()
+  );
+
+DROP POLICY IF EXISTS "Admins manage educational buckets update" ON storage.objects;
+DROP POLICY IF EXISTS "Admins update study materials" ON storage.objects;
+CREATE POLICY "Admins manage educational buckets update"
+  ON storage.objects FOR UPDATE TO authenticated
+  USING (
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'images')
+    AND public.is_admin()
+  )
+  WITH CHECK (
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'images')
+    AND public.is_admin()
+  );
+
+DROP POLICY IF EXISTS "Admins manage educational buckets delete" ON storage.objects;
+DROP POLICY IF EXISTS "Admins delete study materials" ON storage.objects;
+CREATE POLICY "Admins manage educational buckets delete"
+  ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents')
+    AND public.is_admin()
+  );
+
+-- ============================================================================
+-- 10. Supabase Realtime Publication (Safe Idempotent Registration)
+-- ============================================================================
+DO $$
+DECLARE
+  tbl TEXT;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    FOREACH tbl IN ARRAY ARRAY[
+      'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas',
+      'videos', 'study_materials', 'uploaded_files', 'practice_attempts',
+      'test_attempts', 'student_progress', 'accounting_lab_runs',
+      'user_bookmarks', 'video_progress', 'login_history', 'ai_usage', 'admin_activity'
+    ]
+    LOOP
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime'
+          AND schemaname = 'public'
+          AND tablename = tbl
+      ) THEN
+        EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I;', tbl);
+      END IF;
+    END LOOP;
+  END IF;
+END $$;
+
+-- ============================================================================
+-- 11. Initial 13-Subject Curriculum Seed (+ integrated Taxation & GST alias)
+-- ============================================================================
+INSERT INTO public.learning_subjects (id, name, name_ta, audience, level_label, description, description_ta, icon_name, sort_order)
+VALUES
+  ('financial-accounting', 'Financial Accounting', 'நிதி கணக்கியல்', 'all', '11th Std / 1st Year', 'Master journal entries, ledgers, trial balance, depreciation, BRS, and final accounts.', 'குறிப்பேடு, பேரேடு, இருப்பாய்வு, தேய்மானம் மற்றும் இறுதி கணக்குகளைக் கற்றுக்கொள்ளுங்கள்.', 'book-open', 1),
+  ('corporate-accounting', 'Corporate Accounting', 'நிறுவன கணக்கியல்', 'college', '2nd Year Commerce', 'Learn issue & forfeiture of shares, debentures, goodwill valuation, and Schedule III accounts.', 'பங்குகள் வெளியீடு, பறிமுதல், கடன் பத்திரங்கள் மற்றும் நிறுவன இறுதி கணக்குகள்.', 'building', 2),
+  ('cost-accounting', 'Cost Accounting', 'அடக்கவிலை கணக்கியல்', 'college', '2nd Year Commerce', 'Prepare cost sheets, control material inventory (EOQ, FIFO/LIFO), and overhead allocation.', 'அடக்கவிலைப் பட்டியல், சரக்கு கட்டுப்பாடு (EOQ, FIFO/LIFO) மற்றும் மேற்செலவுப் பகிர்வு.', 'layers', 3),
+  ('management-accounting', 'Management Accounting', 'மேலாண்மை கணக்கியல்', 'college', 'Final Year Commerce', 'Analyze financial ratios, cash flow statements, marginal costing, and break-even points.', 'நிதி விகிதங்கள், ரொக்க ஓட்ட அறிக்கை மற்றும் இலாப-நட்டமற்ற புள்ளி பகுப்பாய்வு.', 'bar-chart', 4),
+  ('partnership-accounting', 'Partnership Accounting', 'கூட்டாண்மை கணக்கியல்', 'all', '12th Std / 1st Year', 'Solve admission, retirement, death of a partner, goodwill treatment, and firm dissolution.', 'கூட்டாளி சேர்க்கை, விலகல், நற்பெயர் மதிப்பீடு மற்றும் கூட்டாண்மை கலைப்பு.', 'users', 5),
+  ('advanced-accounting', 'Advanced Accounting', 'மேம்பட்ட கணக்கியல்', 'college', '3rd Year / M.Com', 'Master branch accounts, departmental accounts, hire purchase, insolvency, and holding companies.', 'கிளைக் கணக்குகள், துறைவாரிக் கணக்குகள், தவணைக் கொள்முதல் மற்றும் இணைப்பு கணக்குகள்.', 'trending-up', 6),
+  ('taxation', 'Taxation', 'வரிவிதிப்பு (Income Tax)', 'professional', 'Final Year / Practitioners', 'Compute residential status, five heads of income, deductions (80C–80U), and total tax liability.', 'வருமான வரி நிலை, 5 வருமானத் தலைப்புகள், வரி விலக்குகள் மற்றும் வரி கணக்கீடு.', 'receipt', 7),
+  ('gst', 'GST (Goods & Services Tax)', 'சரக்கு மற்றும் சேவை வரி (GST)', 'professional', 'Final Year / Practitioners', 'Master CGST, SGST, IGST, time & value of supply, Input Tax Credit (ITC) set-off, and GSTR returns.', 'CGST, SGST, IGST, உள்ளீட்டு வரி வரவு (ITC) சரிசெய்தல் மற்றும் GSTR அறிக்கைகள்.', 'receipt', 8),
+  ('taxation-gst', 'Taxation and GST (Combined)', 'வரிவிதிப்பு மற்றும் GST', 'professional', 'Final Year / Practitioners', 'Integrated direct tax & GST computation track covering income tax and ITC set-off rules.', 'வருமான வரி மற்றும் GST உள்ளீட்டு வரி வரவு (ITC) ஒருங்கிணைந்த பாடத்திட்டம்.', 'receipt', 9),
+  ('auditing', 'Auditing', 'தணிக்கையியல்', 'college', 'Final Year Commerce', 'Understand audit planning, internal control, vouching, verification, and audit reports.', 'தணிக்கைத் திட்டம், அகக் கட்டுப்பாடு, சான்றாய்வு மற்றும் சொத்து சரிபார்த்தல்.', 'shield-check', 10),
+  ('financial-management', 'Financial Management', 'நிதி மேலாண்மை', 'professional', 'Final Year / Practitioners', 'Master time value of money, WACC, capital budgeting (NPV, IRR), and working capital.', 'பணத்தின் கால மதிப்பு, மூலதனச் செலவு, NPV/IRR மற்றும் செயல்பாட்டு மூலதன மேலாண்மை.', 'trending-up', 11),
+  ('banking-finance', 'Banking and Finance', 'வங்கியியல் மற்றும் நிதி', 'college', '2nd / Final Year', 'Explore commercial banking, RBI monetary tools, NPAs, bank final accounts, and negotiable instruments.', 'வணிக வங்கிகள், RBI கொள்கைகள், வாராக்கடன் (NPA), வங்கி கணக்குகள் மற்றும் மாற்றுமுறை ஆவணங்கள்.', 'building', 12),
+  ('accounting-standards', 'Accounting Standards (AS & Ind AS)', 'கணக்கியல் தரநிலைகள்', 'professional', 'Final Year / CA / M.Com', 'Study AS-2 Inventory, AS-3 Cash Flow, AS-10 PPE, Revenue Recognition, and Ind AS convergence.', 'சரக்கு மதிப்பீடு (AS-2), ரொக்க ஓட்டம் (AS-3), நிலைச் சொத்து (AS-10) மற்றும் Ind AS தரநிலைகள்.', 'file-check', 13),
+  ('computerized-accounting', 'Computerized Accounting', 'கணினிமயமாக்கப்பட்ட கணக்கியல்', 'all', '12th Std / B.Com CA', 'Learn Tally Prime vouchers, GST ledgers, spreadsheet financial modeling, and ERP audit trails.', 'டாலி பிரைம் (Tally Prime), GST லெட்ஜர்கள், எக்செல் நிதி சூத்திரங்கள் மற்றும் டிஜிட்டல் கணக்கியல்.', 'calculator', 14)
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- How to Promote an Existing Registered User to Admin Role:
+-- (Create user safely via Supabase Auth Dashboard or Sign Up first)
+-- UPDATE public.profiles
+-- SET role = 'admin', account_status = 'active'
+-- WHERE id = (SELECT id FROM auth.users WHERE lower(email) = '<ADMIN_EMAIL>');
+-- ============================================================================

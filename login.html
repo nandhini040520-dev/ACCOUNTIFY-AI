@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Login — Accountify AI</title>
+  <meta name="description" content="Sign in to your Accountify AI Student Portal using Supabase Authentication.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div class="auth-layout">
+    <!-- Left Brand Panel -->
+    <aside class="auth-aside" aria-label="Accountify AI Platform Overview">
+      <div>
+        <a href="index.html" class="brand-link">
+          <img src="assets/images/logo-mark.svg" alt="Accountify AI Logo" class="brand-logo" width="34" height="34">
+          <span class="brand-text">
+            <span class="brand-name">Accountify AI</span>
+            <span class="brand-sub">Commerce Learning Platform</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="auth-aside-content">
+        <span class="badge badge-blue" style="margin-bottom:14px;">Student Portal</span>
+        <h2 style="font-size:32px; font-weight:800; line-height:1.15; letter-spacing:-0.025em; margin-bottom:12px;">
+          Learn Accounting. Solve Problems. Master Finance.
+        </h2>
+        <p class="text-muted" style="font-size:15px;">
+          Resume your semester syllabus, check solved journal entries, and switch between English and Tamil explanations seamlessly.
+        </p>
+
+        <div class="auth-feature-list">
+          <div class="auth-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <div>
+              <strong style="font-size:13.5px; display:block;">8 Core College Subjects</strong>
+              <span class="text-muted" style="font-size:12.5px;">Financial, Corporate, Cost, Management, Taxation &amp; more.</span>
+            </div>
+          </div>
+          <div class="auth-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <div>
+              <strong style="font-size:13.5px; display:block;">Bilingual AI Tutor Preview</strong>
+              <span class="text-muted" style="font-size:12.5px;">Inspect structured Dr/Cr tables in English and தமிழ்.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:12.5px; color:var(--text-muted);">
+        <a href="index.html" class="text-link">← Back to Landing Page</a>
+      </div>
+    </aside>
+
+    <!-- Right Login Form -->
+    <main class="auth-main">
+      <div class="auth-card fade-in">
+        <div class="auth-header">
+          <div style="margin-bottom:16px;">
+            <a href="index.html" class="brand-link" style="display:inline-flex;">
+              <img src="assets/images/logo-mark.svg" alt="" class="brand-logo" width="30" height="30">
+              <span class="brand-name" style="font-size:15px;">Accountify AI</span>
+            </a>
+          </div>
+          <h1>Welcome back, student</h1>
+          <p class="text-muted" style="font-size:14px;">Sign in to continue to your Accountancy workspace.</p>
+        </div>
+
+        <div id="supabaseConfigBanner" class="demo-banner hidden" role="alert" style="flex-direction:column; gap:10px;">
+          <div style="display:flex; align-items:flex-start; gap:10px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <div>
+              <strong>Connect Supabase for Login &amp; Sync:</strong> Paste your public Project URL &amp; Publishable Key below (from Supabase → Settings → API) or inside <code>js/supabase-config.js</code>.
+            </div>
+          </div>
+
+          <div id="supabaseQuickSetupWrap" style="width:100%; display:flex; flex-direction:column; gap:8px;">
+            <input type="url" id="cfgSupabaseUrl" class="form-control" placeholder="https://your-project-ref.supabase.co" aria-label="Supabase Project URL">
+            <input type="text" id="cfgSupabaseKey" class="form-control" placeholder="Paste SUPABASE_PUBLISHABLE_KEY (anon public key)" aria-label="Supabase Publishable Key">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" id="cfgSaveConnectBtn" class="btn btn-primary btn-sm" style="flex:1;">Save &amp; Connect Supabase</button>
+              <a href="accounting-lab.html" class="btn btn-secondary btn-sm">Use Free Tools Without Login →</a>
+            </div>
+          </div>
+        </div>
+
+        <div id="loginFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+
+        <div style="margin-bottom:14px;">
+          <button type="button" id="resendConfirmBtn" class="btn btn-secondary btn-sm btn-block hidden">
+            Resend Verification Email
+          </button>
+        </div>
+
+        <form id="loginForm" novalidate>
+          <div class="form-group">
+            <label for="loginEmail" class="form-label">Student Email</label>
+            <input
+              type="email"
+              id="loginEmail"
+              name="email"
+              class="form-control"
+              placeholder="karthik.bcom@college.edu"
+              autocomplete="email"
+              required
+            >
+            <div id="loginEmailError" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="loginPassword" class="form-label">Password</label>
+            <div class="input-wrap">
+              <input
+                type="password"
+                id="loginPassword"
+                name="password"
+                class="form-control input-with-action"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              >
+              <button
+                type="button"
+                class="password-toggle"
+                data-toggle-password="loginPassword"
+                aria-label="Show password"
+                aria-pressed="false"
+              ></button>
+            </div>
+            <div id="loginPasswordError" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-row-between">
+            <label class="checkbox-label">
+              <input type="checkbox" id="rememberMe" name="rememberMe">
+              <span>Remember me</span>
+            </label>
+            <a href="forgot-password.html" id="forgotPasswordLink" class="text-link">Forgot password?</a>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block btn-lg">Sign In</button>
+        </form>
+
+        <div class="auth-footer">
+          New to Accountify AI? <a href="register.html" class="text-link">Create account</a>
+          <div style="margin-top:8px; font-size:12.5px;">
+            Want to practice right now? <a href="accounting-lab.html" class="text-link">Accounting Lab</a> • <a href="notes.html" class="text-link">Notes</a> • <a href="formulas.html" class="text-link">Formulas</a> • <a href="books.html" class="text-link">Books</a>
+          </div>
+          <div style="margin-top:8px; font-size:12px; color:var(--text-muted);">
+            Authorized Administrator? <a href="admin-login.html" class="text-link">Admin Login</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth.js"></script>
+</body>
+</html>

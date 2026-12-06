@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice &amp; Mock Tests — Accountify AI</title>
+  <meta name="description" content="Online accountancy exams with MCQ, True/False, Fill-in-the-Blank questions, countdown timer, scoring, and history.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending" data-allow-guest="true">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div id="testsStatusBanner" class="form-feedback" role="status" aria-live="polite"></div>
+
+        <!-- View 1: Catalog + Test History -->
+        <div id="testCatalogView">
+          <section class="filter-toolbar fade-in" aria-label="Mock Test Filters">
+            <select id="testTypeFilter" class="form-control filter-select" aria-label="Filter by test type">
+              <option value="all">All Test Modes</option>
+              <option value="topic">Topic-Wise Test</option>
+              <option value="unit">Unit-Wise Test</option>
+              <option value="full_syllabus">Full Syllabus Mock</option>
+              <option value="semester">Semester Exam Practice</option>
+            </select>
+
+            <select id="testAudienceFilter" class="form-control filter-select" aria-label="Filter by audience">
+              <option value="all">All Learners</option>
+              <option value="school">School (11th &amp; 12th)</option>
+              <option value="college">College</option>
+              <option value="professional">Professionals</option>
+            </select>
+          </section>
+
+          <section aria-label="Available Mock Tests" style="margin-bottom:26px;">
+            <div id="mockTestsGrid" class="content-grid"></div>
+          </section>
+
+          <section class="card fade-in" aria-label="Test History and Performance">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Your Test History &amp; Performance</h2>
+                <p class="text-dim" style="font-size:12.5px;">Real scores recorded in Supabase <code>public.test_attempts</code></p>
+              </div>
+              <span id="avgPerformanceBadge" class="badge badge-blue">No attempts yet</span>
+            </div>
+            <div id="testHistoryContainer"></div>
+          </section>
+        </div>
+
+        <!-- View 2: Active Timed Exam Runner -->
+        <div id="testRunnerView" class="hidden fade-in"></div>
+
+        <!-- View 3: Graded Result & Explanations -->
+        <div id="testResultsView" class="hidden fade-in"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/curriculum-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/accounting-engine.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/mock-tests.js"></script>
+</body>
+</html>

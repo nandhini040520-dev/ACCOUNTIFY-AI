@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="Accountify AI Logo">
+  <defs>
+    <linearGradient id="accountifyGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="accountifyInner" x1="10" y1="10" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="36" height="36" rx="10" fill="url(#accountifyGrad)"/>
+  <rect x="2.75" y="2.75" width="34.5" height="34.5" rx="9.25" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
+  <!-- Balanced ledger pillars & AI spark node -->
+  <path d="M12 27.5V15.5C12 14.3954 12.8954 13.5 14 13.5H18.5V27.5H12Z" fill="url(#accountifyInner)" fill-opacity="0.22" stroke="#FFFFFF" stroke-width="1.75" stroke-linejoin="round"/>
+  <path d="M21.5 13.5H26C27.1046 13.5 28 14.3954 28 15.5V27.5H21.5V13.5Z" fill="url(#accountifyInner)" fill-opacity="0.12" stroke="#FFFFFF" stroke-width="1.75" stroke-linejoin="round"/>
+  <path d="M10.5 27.5H29.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M14.5 18H16.5M14.5 21.5H16.5M23.5 18H25.5M23.5 21.5H25.5" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="20" cy="10.25" r="2.25" fill="#7DD3FC" stroke="#FFFFFF" stroke-width="1.25"/>
+</svg>

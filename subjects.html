@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Accountancy Subjects — Accountify AI</title>
+  <meta name="description" content="Explore all 8 college accountancy subjects on Accountify AI from first year to final year.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Verifying student session...</span>
+  </div>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div id="subjectsStatusBanner" class="form-feedback" role="status" aria-live="polite"></div>
+        <!-- Toolbar -->
+        <section class="subjects-toolbar fade-in" aria-label="Subject Filters">
+          <div style="display:flex; flex-direction:column; gap:10px; flex:1;">
+            <div class="filter-pills" role="group" aria-label="Filter subjects by academic year">
+              <button type="button" class="filter-pill active" data-year-filter="all">All Subjects (13)</button>
+              <button type="button" class="filter-pill" data-year-filter="year-1">1st Year / Basics</button>
+              <button type="button" class="filter-pill" data-year-filter="year-2">2nd Year / Core</button>
+              <button type="button" class="filter-pill" data-year-filter="final-year">Final / Professional</button>
+            </div>
+
+            <div class="filter-pills" role="group" aria-label="Filter subjects by difficulty level">
+              <button type="button" class="filter-pill active" data-level-filter="all">All Levels</button>
+              <button type="button" class="filter-pill" data-level-filter="Beginner">Beginner</button>
+              <button type="button" class="filter-pill" data-level-filter="Intermediate">Intermediate</button>
+              <button type="button" class="filter-pill" data-level-filter="Advanced">Advanced</button>
+            </div>
+          </div>
+
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label for="subjectSearchInput" class="sr-only">Search accountancy subjects</label>
+            <input
+              type="search"
+              id="subjectSearchInput"
+              class="form-control"
+              placeholder="Search subjects (e.g. GST, Cost, Audit)..."
+            >
+          </div>
+        </section>
+
+        <!-- Subjects Grid -->
+        <section aria-label="Accountancy Subjects List">
+          <div id="subjectsGrid" class="subjects-grid"></div>
+          <div id="subjectsEmptyState" class="card hidden" style="text-align:center; padding:42px 24px;">
+            <h2 style="font-size:18px; margin-bottom:6px;">No matching subjects found</h2>
+            <p class="text-muted" style="font-size:14px;">Try clearing the search query or switching to "All Subjects (13)".</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Explore Subject Detail Drawer -->
+  <div id="subjectDrawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <aside
+    id="subjectDrawer"
+    class="subject-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="drawerSubjectTitle"
+    aria-hidden="true"
+  >
+    <div class="drawer-header">
+      <div>
+        <span id="drawerSubjectBadge" class="badge badge-blue" style="margin-bottom:8px;"></span>
+        <h2 id="drawerSubjectTitle" style="font-size:20px; font-weight:750;">Subject Details</h2>
+      </div>
+      <button type="button" id="drawerCloseBtn" class="btn-icon" aria-label="Close subject details">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div id="drawerSubjectBody" class="drawer-body"></div>
+
+    <div class="drawer-footer" style="flex-wrap:wrap; gap:8px;">
+      <a id="drawerTutorLink" href="tutor.html" class="btn btn-primary" style="flex:1;">
+        <span>Ask AI Tutor</span>
+      </a>
+      <a id="drawerPracticeLink" href="practice-panel.html" class="btn btn-secondary">AI Practice</a>
+      <a id="drawerVideosLink" href="videos.html" class="btn btn-secondary">Videos</a>
+      <a id="drawerBooksLink" href="books.html" class="btn btn-secondary">Books</a>
+      <a href="notes.html" class="btn btn-secondary">Notes</a>
+      <a href="mock-tests.html" class="btn btn-secondary">Tests</a>
+    </div>
+  </aside>
+
+  <script src="js/data.js"></script>
+  <script src="js/library-data.js"></script>
+  <script src="js/formulas-data.js"></script>
+  <script src="js/curriculum-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/subjects.js"></script>
+</body>
+</html>
