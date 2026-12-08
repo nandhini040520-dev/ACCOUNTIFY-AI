@@ -459,6 +459,229 @@ CREATE TABLE IF NOT EXISTS public.questions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.mock_tests DROP CONSTRAINT IF EXISTS mock_tests_test_type_check;
+ALTER TABLE public.mock_tests
+  ADD CONSTRAINT mock_tests_test_type_check
+  CHECK (test_type IN ('topic', 'unit', 'full_syllabus', 'semester', 'custom', 'pattern'));
+
+ALTER TABLE public.mock_tests
+  ADD COLUMN IF NOT EXISTS maximum_marks NUMERIC NOT NULL DEFAULT 100,
+  ADD COLUMN IF NOT EXISTS test_configuration JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS difficulty TEXT NOT NULL DEFAULT 'intermediate',
+  ADD COLUMN IF NOT EXISTS reveal_answers_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS scheduled_date TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS is_official_pattern BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS university_name TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.mock_tests DROP CONSTRAINT IF EXISTS mock_tests_difficulty_check;
+ALTER TABLE public.mock_tests
+  ADD CONSTRAINT mock_tests_difficulty_check
+  CHECK (difficulty IN ('beginner', 'intermediate', 'advanced', 'university'));
+
+CREATE TABLE IF NOT EXISTS public.exam_subjects (
+  id TEXT PRIMARY KEY REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  intro_en TEXT NOT NULL DEFAULT '',
+  intro_ta TEXT NOT NULL DEFAULT '',
+  revision_summary_en TEXT NOT NULL DEFAULT '',
+  revision_summary_ta TEXT NOT NULL DEFAULT '',
+  exam_weightage TEXT NOT NULL DEFAULT '100 Marks University Pattern',
+  sort_order INT NOT NULL DEFAULT 1,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.exam_syllabus (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.exam_subjects(id) ON DELETE CASCADE,
+  university TEXT NOT NULL DEFAULT 'General / Autonomous Commerce',
+  college TEXT NOT NULL DEFAULT '',
+  degree TEXT NOT NULL DEFAULT 'B.Com',
+  department TEXT NOT NULL DEFAULT 'Commerce',
+  semester TEXT NOT NULL DEFAULT 'Semester I',
+  regulation_year TEXT NOT NULL DEFAULT '',
+  syllabus_text_en TEXT NOT NULL DEFAULT '',
+  syllabus_text_ta TEXT NOT NULL DEFAULT '',
+  exam_pattern_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_verified_source BOOLEAN NOT NULL DEFAULT FALSE,
+  source_reference TEXT NOT NULL DEFAULT '',
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.exam_units (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.exam_subjects(id) ON DELETE CASCADE,
+  unit_number INT NOT NULL CHECK (unit_number >= 1),
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  topics_en TEXT NOT NULL DEFAULT '',
+  topics_ta TEXT NOT NULL DEFAULT '',
+  definitions_en TEXT NOT NULL DEFAULT '',
+  definitions_ta TEXT NOT NULL DEFAULT '',
+  revision_notes_en TEXT NOT NULL DEFAULT '',
+  revision_notes_ta TEXT NOT NULL DEFAULT '',
+  weightage_marks INT NOT NULL DEFAULT 20,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (subject_id, unit_number)
+);
+
+ALTER TABLE public.mock_tests
+  ADD COLUMN IF NOT EXISTS unit_id UUID REFERENCES public.exam_units(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS public.exam_papers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.exam_subjects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  title_ta TEXT NOT NULL DEFAULT '',
+  university TEXT NOT NULL DEFAULT '',
+  college TEXT NOT NULL DEFAULT '',
+  department TEXT NOT NULL DEFAULT 'Commerce',
+  degree TEXT NOT NULL DEFAULT 'B.Com',
+  semester TEXT NOT NULL DEFAULT '',
+  exam_year INT CHECK (exam_year IS NULL OR exam_year BETWEEN 1990 AND 2100),
+  exam_month TEXT NOT NULL DEFAULT '',
+  max_marks INT NOT NULL DEFAULT 75,
+  duration_minutes INT NOT NULL DEFAULT 180,
+  bucket_id TEXT NOT NULL DEFAULT 'exam-papers',
+  storage_path TEXT NOT NULL DEFAULT '',
+  file_name TEXT NOT NULL DEFAULT '',
+  file_size BIGINT NOT NULL DEFAULT 0,
+  extraction_status TEXT NOT NULL DEFAULT 'none' CHECK (extraction_status IN ('none', 'pending_review', 'approved', 'rejected')),
+  extracted_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  is_verified_paper BOOLEAN NOT NULL DEFAULT FALSE,
+  source_reference TEXT NOT NULL DEFAULT '',
+  uploaded_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.exam_questions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id TEXT NOT NULL REFERENCES public.exam_subjects(id) ON DELETE CASCADE,
+  unit_id UUID REFERENCES public.exam_units(id) ON DELETE SET NULL,
+  unit_number INT NOT NULL DEFAULT 1,
+  chapter_name TEXT NOT NULL DEFAULT '',
+  question_type TEXT NOT NULL DEFAULT 'mcq'
+    CHECK (question_type IN (
+      'mcq', 'true_false', 'fill_blank', 'short_answer', 'long_answer',
+      'numerical', 'journal_entry', 'ledger', 'financial_statement'
+    )),
+  marks INT NOT NULL DEFAULT 2 CHECK (marks BETWEEN 1 AND 100),
+  difficulty TEXT NOT NULL DEFAULT 'intermediate'
+    CHECK (difficulty IN ('beginner', 'intermediate', 'advanced', 'university')),
+  language TEXT NOT NULL DEFAULT 'bilingual' CHECK (language IN ('en', 'ta', 'bilingual')),
+  question_en TEXT NOT NULL,
+  question_ta TEXT NOT NULL DEFAULT '',
+  options_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  correct_answer TEXT NOT NULL DEFAULT '',
+  model_answer_en TEXT NOT NULL DEFAULT '',
+  model_answer_ta TEXT NOT NULL DEFAULT '',
+  explanation_en TEXT NOT NULL DEFAULT '',
+  explanation_ta TEXT NOT NULL DEFAULT '',
+  marking_scheme_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  source_type TEXT NOT NULL DEFAULT 'practice_bank'
+    CHECK (source_type IN ('verified_syllabus', 'verified_pyq', 'admin_curated', 'practice_bank', 'ai_generated_review')),
+  source_reference TEXT NOT NULL DEFAULT '',
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  is_important BOOLEAN NOT NULL DEFAULT FALSE,
+  is_published BOOLEAN NOT NULL DEFAULT TRUE,
+  paper_id UUID REFERENCES public.exam_papers(id) ON DELETE SET NULL,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.mock_test_attempts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  test_id UUID REFERENCES public.mock_tests(id) ON DELETE SET NULL,
+  subject_id TEXT NOT NULL DEFAULT '',
+  test_title TEXT NOT NULL DEFAULT '',
+  test_mode TEXT NOT NULL DEFAULT 'timed_exam'
+    CHECK (test_mode IN ('custom_mock', 'pattern_exam', 'timed_exam', 'unit_test', 'full_syllabus')),
+  config_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  question_snapshot_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'in_progress'
+    CHECK (status IN ('in_progress', 'submitted', 'auto_submitted', 'evaluated')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
+  submitted_at TIMESTAMPTZ,
+  duration_minutes INT NOT NULL DEFAULT 30,
+  time_taken_seconds INT NOT NULL DEFAULT 0,
+  total_marks NUMERIC NOT NULL DEFAULT 0,
+  marks_obtained NUMERIC NOT NULL DEFAULT 0,
+  percentage NUMERIC NOT NULL DEFAULT 0,
+  evaluation_summary_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_ai_evaluated BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.mock_test_answers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  attempt_id UUID NOT NULL REFERENCES public.mock_test_attempts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  question_id UUID REFERENCES public.exam_questions(id) ON DELETE SET NULL,
+  question_key TEXT NOT NULL,
+  question_type TEXT NOT NULL DEFAULT 'mcq',
+  unit_number INT NOT NULL DEFAULT 1,
+  question_text TEXT NOT NULL DEFAULT '',
+  student_answer TEXT NOT NULL DEFAULT '',
+  answer_payload_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_marked_for_review BOOLEAN NOT NULL DEFAULT FALSE,
+  max_marks NUMERIC NOT NULL DEFAULT 1,
+  marks_awarded NUMERIC NOT NULL DEFAULT 0,
+  is_correct BOOLEAN,
+  is_ai_estimated BOOLEAN NOT NULL DEFAULT FALSE,
+  evaluation_method TEXT NOT NULL DEFAULT 'pending'
+    CHECK (evaluation_method IN ('pending', 'programmatic', 'ai_step_marking', 'manual_admin')),
+  evaluation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  feedback_en TEXT NOT NULL DEFAULT '',
+  feedback_ta TEXT NOT NULL DEFAULT '',
+  time_spent_seconds INT NOT NULL DEFAULT 0,
+  answered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (attempt_id, question_key)
+);
+
+CREATE TABLE IF NOT EXISTS public.revision_plans (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL REFERENCES public.exam_subjects(id) ON DELETE CASCADE,
+  plan_title TEXT NOT NULL,
+  exam_date DATE,
+  daily_target_minutes INT NOT NULL DEFAULT 60 CHECK (daily_target_minutes BETWEEN 10 AND 720),
+  daily_target_questions INT NOT NULL DEFAULT 10 CHECK (daily_target_questions BETWEEN 1 AND 200),
+  target_units_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  reminder_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  reminder_time TEXT NOT NULL DEFAULT '19:00',
+  notes TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed', 'paused')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.revision_progress (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  plan_id UUID NOT NULL REFERENCES public.revision_plans(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL DEFAULT '',
+  unit_number INT NOT NULL DEFAULT 1,
+  topic_title TEXT NOT NULL,
+  target_date DATE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed')),
+  completed_at TIMESTAMPTZ,
+  minutes_spent INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS public.practice_questions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   subject_id TEXT NOT NULL REFERENCES public.learning_subjects(id) ON DELETE CASCADE,
@@ -617,7 +840,7 @@ CREATE TABLE IF NOT EXISTS public.ai_usage (
 ALTER TABLE public.ai_usage DROP CONSTRAINT IF EXISTS ai_usage_request_type_check;
 ALTER TABLE public.ai_usage
   ADD CONSTRAINT ai_usage_request_type_check
-  CHECK (request_type IN ('ai-tutor', 'ai-accounting-solver', 'ai-question-scanner', 'ai-error-detective', 'ai-practice-evaluator'));
+  CHECK (request_type IN ('ai-tutor', 'ai-accounting-solver', 'ai-question-scanner', 'ai-error-detective', 'ai-practice-evaluator', 'ai-exam-evaluator', 'ai-paper-extractor'));
 
 CREATE TABLE IF NOT EXISTS public.login_history (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -673,6 +896,8 @@ BEGIN
   FOREACH tbl IN ARRAY ARRAY[
     'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas', 'solved_examples',
     'videos', 'study_materials', 'mock_tests', 'practice_questions',
+    'exam_subjects', 'exam_syllabus', 'exam_units', 'exam_papers', 'exam_questions',
+    'mock_test_attempts', 'mock_test_answers', 'revision_plans', 'revision_progress',
     'student_progress', 'accounting_lab_runs', 'subscriptions', 'ai_conversations'
   ]
   LOOP
@@ -702,6 +927,15 @@ CREATE INDEX IF NOT EXISTS idx_ai_messages_conv_created ON public.ai_messages (c
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user_type_created ON public.ai_usage (user_id, request_type, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_login_history_user_time ON public.login_history (user_id, logged_in_at DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_activity_recent ON public.admin_activity (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_exam_syllabus_subject ON public.exam_syllabus (subject_id, university, semester);
+CREATE INDEX IF NOT EXISTS idx_exam_units_subject_num ON public.exam_units (subject_id, unit_number);
+CREATE INDEX IF NOT EXISTS idx_exam_questions_subject_unit ON public.exam_questions (subject_id, unit_number, marks, question_type);
+CREATE INDEX IF NOT EXISTS idx_exam_papers_subject_year ON public.exam_papers (subject_id, exam_year DESC, university);
+CREATE INDEX IF NOT EXISTS idx_mock_test_attempts_user_status ON public.mock_test_attempts (user_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_mock_test_attempts_subject ON public.mock_test_attempts (user_id, subject_id);
+CREATE INDEX IF NOT EXISTS idx_mock_test_answers_attempt ON public.mock_test_answers (attempt_id, unit_number);
+CREATE INDEX IF NOT EXISTS idx_revision_plans_user ON public.revision_plans (user_id, exam_date);
+CREATE INDEX IF NOT EXISTS idx_revision_progress_plan ON public.revision_progress (plan_id, unit_number);
 
 -- ============================================================================
 -- 7. Row Level Security (RLS) Policies & Grants
@@ -714,7 +948,8 @@ DECLARE
 BEGIN
   FOREACH tbl IN ARRAY ARRAY[
     'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas',
-    'solved_examples', 'videos', 'study_materials', 'mock_tests', 'practice_questions'
+    'solved_examples', 'videos', 'study_materials', 'mock_tests', 'practice_questions',
+    'exam_subjects', 'exam_syllabus', 'exam_units', 'exam_papers'
   ]
   LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
@@ -768,12 +1003,28 @@ CREATE POLICY "Admins manage questions"
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
 
+-- Phase 5 Exam Questions: students read published items; admins manage all
+REVOKE ALL ON public.exam_questions FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.exam_questions TO authenticated;
+ALTER TABLE public.exam_questions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students read published exam questions" ON public.exam_questions;
+CREATE POLICY "Students read published exam questions"
+  ON public.exam_questions FOR SELECT TO authenticated
+  USING (is_published = TRUE OR public.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage exam questions" ON public.exam_questions;
+CREATE POLICY "Admins manage exam questions"
+  ON public.exam_questions FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
 -- Student-owned activity tables: strictly own rows (admins may view aggregate analytics where permitted)
 DO $$
 DECLARE
   tbl TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY['user_bookmarks', 'student_exam_reminders', 'accounting_lab_runs', 'student_progress']
+  FOREACH tbl IN ARRAY ARRAY['user_bookmarks', 'student_exam_reminders', 'accounting_lab_runs', 'student_progress', 'revision_plans', 'revision_progress']
   LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated;', tbl);
@@ -788,7 +1039,7 @@ DO $$
 DECLARE
   tbl TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY['video_progress', 'test_attempts', 'practice_attempts']
+  FOREACH tbl IN ARRAY ARRAY['video_progress', 'test_attempts', 'practice_attempts', 'mock_test_attempts', 'mock_test_answers']
   LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated;', tbl);
@@ -914,8 +1165,12 @@ BEGIN
     'total_logins', (SELECT COUNT(*) FROM public.login_history),
     'total_practice_attempts', (SELECT COUNT(*) FROM public.practice_attempts),
     'total_test_attempts', (SELECT COUNT(*) FROM public.test_attempts),
+    'total_mock_test_attempts', (SELECT COUNT(*) FROM public.mock_test_attempts),
+    'total_exam_questions', (SELECT COUNT(*) FROM public.exam_questions),
+    'total_exam_papers', (SELECT COUNT(*) FROM public.exam_papers),
     'total_lab_runs', (SELECT COUNT(*) FROM public.accounting_lab_runs),
     'avg_test_percentage', COALESCE((SELECT ROUND(AVG(percentage), 1) FROM public.test_attempts), 0),
+    'avg_exam_percentage', COALESCE((SELECT ROUND(AVG(percentage), 1) FROM public.mock_test_attempts WHERE status IN ('submitted', 'auto_submitted', 'evaluated')), 0),
     'avg_practice_percentage', COALESCE((SELECT ROUND(AVG(percentage), 1) FROM public.practice_attempts), 0),
     'total_notes', (SELECT COUNT(*) FROM public.notes),
     'total_books', (SELECT COUNT(*) FROM public.study_materials),
@@ -943,7 +1198,8 @@ VALUES
   ('books', 'books', FALSE, 15728640, ARRAY['application/pdf', 'application/epub+zip']),
   ('notes', 'notes', FALSE, 15728640, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'text/plain']),
   ('images', 'images', FALSE, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp']),
-  ('documents', 'documents', FALSE, 15728640, ARRAY['application/pdf', 'text/plain', 'text/csv'])
+  ('documents', 'documents', FALSE, 15728640, ARRAY['application/pdf', 'text/plain', 'text/csv']),
+  ('exam-papers', 'exam-papers', FALSE, 15728640, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit,
@@ -1001,7 +1257,7 @@ DROP POLICY IF EXISTS "Admins upload study materials" ON storage.objects;
 CREATE POLICY "Admins manage educational buckets insert"
   ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
-    bucket_id IN ('study-materials', 'books', 'notes', 'documents')
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'exam-papers')
     AND public.is_admin()
   );
 
@@ -1010,11 +1266,11 @@ DROP POLICY IF EXISTS "Admins update study materials" ON storage.objects;
 CREATE POLICY "Admins manage educational buckets update"
   ON storage.objects FOR UPDATE TO authenticated
   USING (
-    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'images')
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'images', 'exam-papers')
     AND public.is_admin()
   )
   WITH CHECK (
-    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'images')
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'images', 'exam-papers')
     AND public.is_admin()
   );
 
@@ -1023,9 +1279,14 @@ DROP POLICY IF EXISTS "Admins delete study materials" ON storage.objects;
 CREATE POLICY "Admins manage educational buckets delete"
   ON storage.objects FOR DELETE TO authenticated
   USING (
-    bucket_id IN ('study-materials', 'books', 'notes', 'documents')
+    bucket_id IN ('study-materials', 'books', 'notes', 'documents', 'exam-papers')
     AND public.is_admin()
   );
+
+DROP POLICY IF EXISTS "Authenticated users read exam papers storage" ON storage.objects;
+CREATE POLICY "Authenticated users read exam papers storage"
+  ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'exam-papers');
 
 -- ============================================================================
 -- 10. Supabase Realtime Publication (Safe Idempotent Registration)
@@ -1039,7 +1300,10 @@ BEGIN
       'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas',
       'videos', 'study_materials', 'uploaded_files', 'practice_attempts',
       'test_attempts', 'student_progress', 'accounting_lab_runs',
-      'user_bookmarks', 'video_progress', 'login_history', 'ai_usage', 'admin_activity'
+      'user_bookmarks', 'video_progress', 'login_history', 'ai_usage', 'admin_activity',
+      'exam_subjects', 'exam_syllabus', 'exam_units', 'exam_papers',
+      'exam_questions', 'mock_test_attempts', 'mock_test_answers',
+      'revision_plans', 'revision_progress'
     ]
     LOOP
       IF NOT EXISTS (
@@ -1074,6 +1338,21 @@ VALUES
   ('banking-finance', 'Banking and Finance', 'வங்கியியல் மற்றும் நிதி', 'college', '2nd / Final Year', 'Explore commercial banking, RBI monetary tools, NPAs, bank final accounts, and negotiable instruments.', 'வணிக வங்கிகள், RBI கொள்கைகள், வாராக்கடன் (NPA), வங்கி கணக்குகள் மற்றும் மாற்றுமுறை ஆவணங்கள்.', 'building', 12),
   ('accounting-standards', 'Accounting Standards (AS & Ind AS)', 'கணக்கியல் தரநிலைகள்', 'professional', 'Final Year / CA / M.Com', 'Study AS-2 Inventory, AS-3 Cash Flow, AS-10 PPE, Revenue Recognition, and Ind AS convergence.', 'சரக்கு மதிப்பீடு (AS-2), ரொக்க ஓட்டம் (AS-3), நிலைச் சொத்து (AS-10) மற்றும் Ind AS தரநிலைகள்.', 'file-check', 13),
   ('computerized-accounting', 'Computerized Accounting', 'கணினிமயமாக்கப்பட்ட கணக்கியல்', 'all', '12th Std / B.Com CA', 'Learn Tally Prime vouchers, GST ledgers, spreadsheet financial modeling, and ERP audit trails.', 'டாலி பிரைம் (Tally Prime), GST லெட்ஜர்கள், எக்செல் நிதி சூத்திரங்கள் மற்றும் டிஜிட்டல் கணக்கியல்.', 'calculator', 14)
+ON CONFLICT (id) DO NOTHING;
+
+-- Phase 5 Initial 10-Subject Exam Metadata Seed
+INSERT INTO public.exam_subjects (id, title, title_ta, intro_en, intro_ta, revision_summary_en, revision_summary_ta, exam_weightage, sort_order)
+VALUES
+  ('financial-accounting', 'Financial Accounting', 'நிதி கணக்கியல்', 'Foundation university course covering accounting conventions, journal/ledger mechanics, BRS, depreciation, bills of exchange, single entry, and sole-proprietor final accounts.', 'கணக்கியல் மரபுகள், குறிப்பேடு, பேரேடு, வங்கி சரிகட்டும் பட்டியல், தேய்மானம் மற்றும் இறுதி கணக்குகளை உள்ளடக்கிய அடிப்படைப் பாடம்.', 'Focus heavily on Adjustment Entries in Final Accounts, SLM vs WDV depreciation schedules, and BRS passbook/cashbook reconciliation differences.', 'இறுதி கணக்கு சரிகட்டுதல்கள், SLM/WDV தேய்மானம் மற்றும் BRS வேறுபாடுகளில் அதிக கவனம் செலுத்துங்கள்.', '100 Marks (25 Internal + 75 University)', 1),
+  ('corporate-accounting', 'Corporate Accounting', 'நிறுவன கணக்கியல்', 'Covers share capital issue, pro-rata allotment, forfeiture & reissue, preference share/debenture redemption, goodwill & share valuation, and Schedule III company statements.', 'பங்கு வெளியீடு, பறிமுதல், கடன் பத்திர மீட்பு, நற்பெயர் மதிப்பீடு மற்றும் Schedule III நிறுவன நிதி அறிக்கைகளை உள்ளடக்கியது.', 'Revise pro-rata forfeiture journal entries, Capital Reserve transfers, and Schedule III Balance Sheet headings.', 'Pro-rata பறிமுதல் பதிவுகள், Capital Reserve மாற்றம் மற்றும் Schedule III தலைப்புகளை நினைவுகூருங்கள்.', '100 Marks (25 Internal + 75 University)', 2),
+  ('cost-accounting', 'Cost Accounting', 'அடக்கவிலை கணக்கியல்', 'Comprehensive cost ascertainment covering Cost Sheet, EOQ & Stock Levels, FIFO/LIFO/Weighted Average pricing, labour remuneration systems, overhead absorption, process & contract costing.', 'அடக்கவிலைப் பட்டியல், EOQ, FIFO/LIFO, கூலி முறைகள், மேற்செலவுப் பகிர்வு மற்றும் செயல்முறை அடக்கவிலையை உள்ளடக்கியது.', 'Master Prime Cost -> Works Cost -> Cost of Production formulas, EOQ formula, and Normal/Abnormal Loss valuation in Process Accounts.', 'முதன்மைச் செலவு முதல் உற்பத்திச் செலவு வரையான அடக்கவிலைப் பட்டியல் மற்றும் EOQ சூத்திரங்களைப் பயிற்சி செய்யுங்கள்.', '100 Marks (25 Internal + 75 University)', 3),
+  ('management-accounting', 'Management Accounting', 'மேலாண்மை கணக்கியல்', 'Decision-oriented accounting covering Financial Statement Analysis, Ratio Analysis, Fund Flow & Cash Flow Statements (AS-3), Marginal Costing (BEP, P/V Ratio), and Flexible Budgets.', 'நிதி விகித பகுப்பாய்வு, நிதி மற்றும் ரொக்க ஓட்ட அறிக்கை (AS-3), விளிம்பு நிலை அடக்கவிலை (BEP) மற்றும் வரவு-செலவுத் திட்டமிடல்.', 'Practice AS-3 Operating/Investing/Financing classification, P/V Ratio = Contribution / Sales x 100, and BEP calculations.', 'AS-3 ரொக்க ஓட்ட வகைப்பாடு, P/V விகிதம் மற்றும் சமநிலை புள்ளி (BEP) கணக்குகளைப் பயிற்சி செய்யுங்கள்.', '100 Marks (25 Internal + 75 University)', 4),
+  ('partnership-accounting', 'Partnership Accounting', 'கூட்டாண்மை கணக்கியல்', 'Covers partnership deed rules, profit & loss appropriation, admission (new ratio, sacrificing ratio, goodwill), retirement/death, and dissolution including Garner vs Murray.', 'கூட்டாண்மை ஒப்பந்தம், இலாபப் பகிர்வு, கூட்டாளி சேர்க்கை, விலகல் மற்றும் கூட்டாண்மை கலைப்பு (Garner vs Murray உட்பட).', 'Pay special attention to Sacrificing vs Gaining Ratio, Revaluation Account, Capital Adjustments, and Realisation Account entries.', 'தியாக விகிதம், மறுமதிப்பீட்டுக் கணக்கு மற்றும் கலைப்புக் கணக்கு (Realisation Account) விதிகளை நன்கு கவனிக்கவும்.', '100 Marks (25 Internal + 75 University)', 5),
+  ('advanced-accounting', 'Advanced Accounting', 'மேம்பட்ட கணக்கியல்', 'Higher-level accounting modules covering Branch Accounts (Debtors & Stock-Debtors systems), Departmental Accounts, Hire Purchase, Insolvency, Fire Insurance Claims, and Holding Companies.', 'கிளைக் கணக்குகள், துறைவாரிக் கணக்குகள், தவணைக் கொள்முதல், நொடிப்பு நிலை மற்றும் இணைப்பு நிறுவனக் கணக்குகள்.', 'Revise Stock Reserve on Inter-Departmental transfers, Hire Purchase interest apportionment, and Minority Interest / Cost of Control.', 'இடை-துறை சரக்கு இருப்பு, தவணைக் கொள்முதல் வட்டிப் பிரிப்பு மற்றும் சிறுபான்மை பங்குதாரர் பங்கு கணக்கீடுகளைப் பயிற்சி செய்யுங்கள்.', '100 Marks (25 Internal + 75 University)', 6),
+  ('taxation-gst', 'GST and Taxation', 'GST மற்றும் வரிவிதிப்பு', 'Covers Income Tax Act residential status, 5 Heads of Income (Salary, House Property, PGBP, Capital Gains, Other Sources), Chapter VI-A deductions, and GST Levy, Time/Value of Supply & ITC set-off.', 'வருமான வரிச் சட்ட நிலை, 5 வருமானத் தலைப்புகள், 80C-80U விலக்குகள் மற்றும் GST விதிப்பு, வழங்கல் நேரம்/மதிப்பு மற்றும் ITC சரிகட்டுதல்.', 'Always remember IGST input tax credit order of utilization (IGST -> IGST, then CGST/SGST) and standard deductions.', 'IGST உள்ளீட்டு வரி வரவு (ITC) சரிகட்டும் வரிசை மற்றும் நிலையான வரி விலக்குகளைத் தவறாமல் நினைவில் கொள்ளுங்கள்.', '100 Marks (25 Internal + 75 University)', 7),
+  ('financial-management', 'Financial Management', 'நிதி மேலாண்மை', 'Covers Time Value of Money, Cost of Capital (Kd, Kp, Ke, WACC), Capital Budgeting (Payback, ARR, NPV, IRR), Leverages, Capital Structure (EBIT-EPS), Dividend Policy, and Working Capital.', 'பணத்தின் கால மதிப்பு, மூலதனச் செலவு (WACC), மூலதன வரவு-செலவு (NPV, IRR), லீவரேஜ் மற்றும் செயல்பாட்டு மூலதன மேலாண்மை.', 'Verify PV annuity factors accurately for NPV, practice Operating/Financial/Combined Leverage formulas, and Working Capital cycle.', 'NPV கணக்கீடுகளுக்கான PV காரணிகள், லீவரேஜ் சூத்திரங்கள் மற்றும் செயல்பாட்டு மூலதன சுழற்சியைப் பயிற்சி செய்யுங்கள்.', '100 Marks (25 Internal + 75 University)', 8),
+  ('auditing', 'Auditing', 'தணிக்கையியல்', 'Covers objectives & classification of audit, Audit Programme & Notebook, Internal Check vs Control, Vouching of cash/trading transactions, Verification of assets & liabilities, Company Auditor & Audit Reports.', 'தணிக்கை நோக்கங்கள், தணிக்கைத் திட்டம், அகக் கட்டுப்பாடு, சான்றாய்வு (Vouching), சொத்து சரிபார்த்தல் மற்றும் நிறுவனத் தணிக்கையாளர் அறிக்கை.', 'Distinguish clearly between Vouching vs Verification, Internal Check vs Internal Audit, and Qualified vs Adverse Audit Report.', 'சான்றாய்வு vs சரிபார்த்தல், அகக் கட்டுப்பாடு vs அகத் தணிக்கை மற்றும் தணிக்கை அறிக்கை வகைகளின் வேறுபாடுகளைப் படியுங்கள்.', '100 Marks (25 Internal + 75 University)', 9),
+  ('banking-finance', 'Banking and Finance', 'வங்கியியல் மற்றும் நிதி', 'Covers Evolution of Banking, Commercial & Central Banking (RBI Monetary Policy tools), Negotiable Instruments Act (Cheque, Crossing, Endorsement), E-Banking, NPAs, and Bank Final Accounts (Schedule 1-16).', 'வணிக வங்கிகள், RBI பணவியல் கொள்கை கருவிகள், மாற்றுமுறை ஆவணங்கள் (காசோலை, குறுக்குக் கோடிடுதல்), வாராக்கடன் (NPA) மற்றும் வங்கி இறுதி கணக்குகள்.', 'Learn the 16 Schedules of Bank Balance Sheet & P&L, Rebate on Bills Discounted calculation, and NPA provisioning norms.', 'வங்கி நிதி அறிக்கையின் 16 அட்டவணைகள், Rebate on Bills Discounted மற்றும் NPA ஒதுக்கீட்டு விதிகளைப் படியுங்கள்.', '100 Marks (25 Internal + 75 University)', 10)
 ON CONFLICT (id) DO NOTHING;
 
 -- ============================================================================

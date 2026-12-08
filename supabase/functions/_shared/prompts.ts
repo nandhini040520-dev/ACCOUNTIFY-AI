@@ -317,7 +317,96 @@ export const PRACTICE_EVALUATOR_SCHEMA = {
     'alternativeValidMethods',
     'mistakeAnalysis',
     'correctSolutionSteps',
+    'correctTable',
     'correctFinalAnswer',
     'suggestionsForImprovement'
   ]
+};
+
+export function buildExamEvaluatorPrompt(language: 'en' | 'ta', subjectName: string): string {
+  return [
+    'You are Accountify AI Senior University Accountancy Examiner.',
+    `Subject Context: ${subjectName || 'Accountancy'}.`,
+    'TASK: Evaluate each submitted student answer fairly using standard college accounting step-marking criteria.',
+    'RULES:',
+    '- Check conceptual accuracy, formula correctness, Debit/Credit structure, working notes, numerical steps, and presentation.',
+    '- NEVER exceed maxMarks or go below 0 for any item.',
+    '- If a verified marking scheme or model answer is provided, score closely against it and set usedVerifiedScheme = true.',
+    '- If no official marking scheme is provided, estimate marks fairly from accounting principles and set usedVerifiedScheme = false.',
+    '- Give concise, constructive step feedback in the requested language.',
+    getLanguageDirectives(language)
+  ].join('\n\n');
+}
+
+export const EXAM_EVALUATOR_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    overallRemark: { type: 'STRING' },
+    evaluations: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          questionKey: { type: 'STRING' },
+          awardedMarks: { type: 'NUMBER' },
+          usedVerifiedScheme: { type: 'BOOLEAN' },
+          feedback: { type: 'STRING' },
+          strengths: { type: 'ARRAY', items: { type: 'STRING' } },
+          improvements: { type: 'ARRAY', items: { type: 'STRING' } },
+          stepBreakdown: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                step: { type: 'STRING' },
+                maxMarks: { type: 'NUMBER' },
+                awardedMarks: { type: 'NUMBER' }
+              },
+              required: ['step', 'maxMarks', 'awardedMarks']
+            }
+          }
+        },
+        required: ['questionKey', 'awardedMarks', 'usedVerifiedScheme', 'feedback', 'strengths', 'improvements', 'stepBreakdown']
+      }
+    }
+  },
+  required: ['overallRemark', 'evaluations']
+};
+
+export function buildPaperExtractorPrompt(language: 'en' | 'ta', subjectName: string): string {
+  return [
+    'You are Accountify AI Academic Question Paper Extraction Assistant for Administrators.',
+    `Subject Context: ${subjectName || 'Accountancy'}.`,
+    'STRICT EXTRACTION RULES:',
+    '- Extract ONLY questions visibly present in the provided paper text or image.',
+    '- NEVER invent, hallucinate, or fabricate questions or mark values that are not readable.',
+    '- Identify question marks (e.g., 2, 5, 10, 13, 16), unitNumber if stated (else default 1), and appropriate questionType.',
+    '- Add legible warnings whenever parts of the image/text are blurry or incomplete.',
+    '- All extracted items MUST remain pending admin review before publication.',
+    getLanguageDirectives(language)
+  ].join('\n\n');
+}
+
+export const PAPER_EXTRACTOR_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    detectedTitle: { type: 'STRING' },
+    extractionWarnings: { type: 'ARRAY', items: { type: 'STRING' } },
+    extractedQuestions: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          unitNumber: { type: 'NUMBER' },
+          questionType: { type: 'STRING' },
+          marks: { type: 'NUMBER' },
+          questionText: { type: 'STRING' },
+          confidence: { type: 'STRING' },
+          sectionLabel: { type: 'STRING' }
+        },
+        required: ['unitNumber', 'questionType', 'marks', 'questionText', 'confidence']
+      }
+    }
+  },
+  required: ['detectedTitle', 'extractionWarnings', 'extractedQuestions']
 };

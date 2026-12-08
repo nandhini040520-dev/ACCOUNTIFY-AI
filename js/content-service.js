@@ -9,7 +9,7 @@
 import { getSupabaseClient, isSupabaseConfigured } from './supabase-config.js';
 import { hasPremiumAccess, isAdminUser } from './subscription.js';
 
-export const ALLOWED_BUCKETS = new Set(['study-materials', 'books', 'notes', 'images', 'documents']);
+export const ALLOWED_BUCKETS = new Set(['study-materials', 'books', 'notes', 'images', 'documents', 'exam-papers']);
 export const MAX_PDF_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
 export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -595,7 +595,7 @@ export async function getSignedStorageUrl(storagePath, bucketHint = 'study-mater
   const supabase = getSupabaseClient();
   const candidates = [];
   if (bucketHint && ALLOWED_BUCKETS.has(bucketHint)) candidates.push(bucketHint);
-  ['books', 'notes', 'documents', 'images', 'study-materials'].forEach((b) => {
+  ['books', 'notes', 'documents', 'images', 'exam-papers', 'study-materials'].forEach((b) => {
     if (!candidates.includes(b)) candidates.push(b);
   });
 
@@ -1384,4 +1384,727 @@ export function subscribeToRealtimeChanges(channelName, subscriptions, onChange)
       // Ignore cleanup errors
     }
   };
+}
+
+// ============================================================================
+// Phase 5: Smart Exam Preparation, Timed Mock Tests, Analytics & Admin CMS
+// ============================================================================
+
+function getExamBankFallback() {
+  return (
+    window.AccountifyExamBank || {
+      EXAM_PATTERNS: [],
+      EXAM_SUBJECTS: [],
+      EXAM_UNITS: [],
+      EXAM_SYLLABI: [],
+      EXAM_QUESTIONS: []
+    }
+  );
+}
+
+export async function fetchExamSubjects() {
+  const fallback = getExamBankFallback().EXAM_SUBJECTS || [];
+  if (!isSupabaseConfigured()) return { items: fallback, source: 'catalog' };
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('exam_subjects')
+    .select('*')
+    .eq('is_active', true)
+    .order('sort_order', { ascending: true });
+
+  if (error) return { items: fallback, source: 'error_fallback', dbError: error.message };
+  if (!data || data.length === 0) return { items: fallback, source: 'catalog' };
+  return { items: data, source: 'supabase' };
+}
+
+export async function fetchExamSyllabus(subjectId = '') {
+  const bank = getExamBankFallback();
+  const fallback = subjectId
+    ? (bank.EXAM_SYLLABI || []).filter((s) => s.subject_id === subjectId)
+    : bank.EXAM_SYLLABI || [];
+  if (!isSupabaseConfigured()) return { items: fallback, source: 'catalog' };
+
+  const supabase = getSupabaseClient();
+  let query = supabase.from('exam_syllabus').select('*').order('created_at', { ascending: false });
+  if (subjectId) query = query.eq('subject_id', subjectId);
+  const { data, error } = await query;
+
+  if (error) return { items: fallback, source: 'error_fallback', dbError: error.message };
+  if (!data || data.length === 0) return { items: fallback, source: 'catalog' };
+  return { items: data, source: 'supabase' };
+}
+
+export async function fetchExamUnits(subjectId = '') {
+  const bank = getExamBankFallback();
+  const fallback = subjectId
+    ? (bank.EXAM_UNITS || []).filter((u) => u.subject_id === subjectId)
+    : bank.EXAM_UNITS || [];
+  if (!isSupabaseConfigured()) return { items: fallback, source: 'catalog' };
+
+  const supabase = getSupabaseClient();
+  let query = supabase.from('exam_units').select('*').order('unit_number', { ascending: true });
+  if (subjectId) query = query.eq('subject_id', subjectId);
+  const { data, error } = await query;
+
+  if (error) return { items: fallback, source: 'error_fallback', dbError: error.message };
+  if (!data || data.length === 0) return { items: fallback, source: 'catalog' };
+  return { items: data, source: 'supabase' };
+}
+
+export async function fetchExamQuestions(filters = {}) {
+  const bank = getExamBankFallback();
+  let fallback = bank.EXAM_QUESTIONS || [];
+  if (filters.subjectId) fallback = fallback.filter((q) => q.subject_id === filters.subjectId);
+  if (filters.unitNumber) fallback = fallback.filter((q) => Number(q.unit_number) === Number(filters.unitNumber));
+  if (filters.marks) fallback = fallback.filter((q) => Number(q.marks) === Number(filters.marks));
+  if (filters.questionType && filters.questionType !== 'all') {
+    fallback = fallback.filter((q) => q.question_type === filters.questionType);
+  }
+  if (filters.difficulty && filters.difficulty !== 'all') {
+    fallback = fallback.filter((q) => q.difficulty === filters.difficulty);
+  }
+  if (filters.onlyImportant) fallback = fallback.filter((q) => q.is_important);
+  if (filters.onlyVerified) fallback = fallback.filter((q) => q.is_verified);
+
+  if (!isSupabaseConfigured()) return { items: fallback, source: 'catalog' };
+
+  const supabase = getSupabaseClient();
+  let query = supabase
+    .from('exam_questions')
+    .select('*')
+    .order('unit_number', { ascending: true })
+    .order('marks', { ascending: true });
+
+  if (!filters.includeUnpublished) query = query.eq('is_published', true);
+  if (filters.subjectId) query = query.eq('subject_id', filters.subjectId);
+  if (filters.unitNumber) query = query.eq('unit_number', Number(filters.unitNumber));
+  if (filters.marks) query = query.eq('marks', Number(filters.marks));
+  if (filters.questionType && filters.questionType !== 'all') {
+    query = query.eq('question_type', filters.questionType);
+  }
+  if (filters.difficulty && filters.difficulty !== 'all') {
+    query = query.eq('difficulty', filters.difficulty);
+  }
+  if (filters.onlyImportant) query = query.eq('is_important', true);
+  if (filters.onlyVerified) query = query.eq('is_verified', true);
+
+  const { data, error } = await query;
+  if (error) return { items: fallback, source: 'error_fallback', dbError: error.message };
+  if (!data || data.length === 0) return { items: fallback, source: 'catalog' };
+  return { items: data, source: 'supabase' };
+}
+
+export async function fetchExamPapers(filters = {}) {
+  if (!isSupabaseConfigured()) return { items: [], source: 'unconfigured' };
+  const supabase = getSupabaseClient();
+  let query = supabase.from('exam_papers').select('*').order('exam_year', { ascending: false }).order('created_at', { ascending: false });
+  if (filters.subjectId && filters.subjectId !== 'all') query = query.eq('subject_id', filters.subjectId);
+  if (filters.university) query = query.ilike('university', `%${filters.university}%`);
+  if (filters.semester) query = query.ilike('semester', `%${filters.semester}%`);
+  if (filters.examYear) query = query.eq('exam_year', Number(filters.examYear));
+
+  const { data, error } = await query;
+  if (error) return { items: [], source: 'error', dbError: error.message };
+  return { items: data || [], source: 'supabase' };
+}
+
+export async function fetchUpcomingConfiguredExams() {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('mock_tests')
+    .select('*')
+    .not('scheduled_date', 'is', null)
+    .gte('scheduled_date', new Date(Date.now() - 3600000).toISOString())
+    .order('scheduled_date', { ascending: true })
+    .limit(10);
+  if (error || !data) return [];
+  return data;
+}
+
+export async function fetchMockTestAttempts(userId) {
+  if (!isSupabaseConfigured() || !userId) return [];
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('mock_test_attempts')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(60);
+  if (error || !data) return [];
+  return data;
+}
+
+export async function fetchActiveInProgressAttempt(userId) {
+  if (!isSupabaseConfigured() || !userId) return null;
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('mock_test_attempts')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('status', 'in_progress')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data;
+}
+
+export async function createMockTestAttempt(userId, payload) {
+  if (!isSupabaseConfigured() || !userId) {
+    return { ok: false, error: 'Sign in with Supabase to persist timed mock exams.' };
+  }
+  const supabase = getSupabaseClient();
+  const durationMins = Math.max(5, Math.min(240, Number(payload.durationMinutes || 30)));
+  const now = Date.now();
+  const expiresIso = new Date(now + durationMins * 60000).toISOString();
+
+  const insertPayload = {
+    user_id: userId,
+    test_id: payload.testId || null,
+    subject_id: String(payload.subjectId || ''),
+    test_title: String(payload.testTitle || 'Timed Accountancy Exam'),
+    test_mode: String(payload.testMode || 'timed_exam'),
+    config_json: payload.configJson || {},
+    question_snapshot_json: Array.isArray(payload.questions) ? payload.questions : [],
+    status: 'in_progress',
+    started_at: new Date(now).toISOString(),
+    expires_at: expiresIso,
+    duration_minutes: durationMins,
+    total_marks: Number(payload.totalMarks || 0)
+  };
+
+  const { data, error } = await supabase
+    .from('mock_test_attempts')
+    .insert(insertPayload)
+    .select()
+    .single();
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, attempt: data };
+}
+
+export async function saveMockTestAnswer(userId, attemptId, answerPayload) {
+  if (!isSupabaseConfigured() || !userId || !attemptId) {
+    return { ok: false, error: 'Attempt ID required.' };
+  }
+  const supabase = getSupabaseClient();
+  const row = {
+    attempt_id: attemptId,
+    user_id: userId,
+    question_id: answerPayload.questionId || null,
+    question_key: String(answerPayload.questionKey),
+    question_type: String(answerPayload.questionType || 'mcq'),
+    unit_number: Math.max(1, Number(answerPayload.unitNumber || 1)),
+    question_text: String(answerPayload.questionText || ''),
+    student_answer: String(answerPayload.studentAnswer || ''),
+    answer_payload_json: answerPayload.answerPayloadJson || {},
+    is_marked_for_review: Boolean(answerPayload.isMarkedForReview),
+    max_marks: Number(answerPayload.maxMarks || 1),
+    answered_at: new Date().toISOString()
+  };
+
+  const { data, error } = await supabase
+    .from('mock_test_answers')
+    .upsert(row, { onConflict: 'attempt_id,question_key' })
+    .select()
+    .single();
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, answer: data };
+}
+
+export async function fetchMockTestAnswers(attemptId) {
+  if (!isSupabaseConfigured() || !attemptId) return [];
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('mock_test_answers')
+    .select('*')
+    .eq('attempt_id', attemptId)
+    .order('unit_number', { ascending: true });
+  if (error || !data) return [];
+  return data;
+}
+
+export async function finalizeMockTestAttempt(userId, attemptId, evaluationSummary) {
+  if (!isSupabaseConfigured() || !userId || !attemptId) {
+    return { ok: false, error: 'Supabase configuration and user attempt are required.' };
+  }
+  const supabase = getSupabaseClient();
+
+  // Duplicate submission guard: check current status first
+  const { data: current, error: fetchErr } = await supabase
+    .from('mock_test_attempts')
+    .select('id, status')
+    .eq('id', attemptId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (fetchErr) return { ok: false, error: fetchErr.message };
+  if (!current) return { ok: false, error: 'Examination attempt record not found.' };
+  if (current.status !== 'in_progress') {
+    return { ok: false, duplicate: true, error: 'This examination attempt has already been submitted.' };
+  }
+
+  const finalStatus = evaluationSummary.isAutoSubmit ? 'auto_submitted' : 'evaluated';
+  const { data: updated, error: updateErr } = await supabase
+    .from('mock_test_attempts')
+    .update({
+      status: finalStatus,
+      submitted_at: new Date().toISOString(),
+      time_taken_seconds: Number(evaluationSummary.timeTakenSeconds || 0),
+      total_marks: Number(evaluationSummary.totalMarks || 0),
+      marks_obtained: Number(evaluationSummary.marksObtained || 0),
+      percentage: Number(evaluationSummary.percentage || 0),
+      is_ai_evaluated: Boolean(evaluationSummary.isAiEvaluated),
+      evaluation_summary_json: evaluationSummary.summaryJson || {}
+    })
+    .eq('id', attemptId)
+    .eq('user_id', userId)
+    .eq('status', 'in_progress')
+    .select()
+    .single();
+
+  if (updateErr) return { ok: false, error: updateErr.message };
+
+  const itemResults = Array.isArray(evaluationSummary.results) ? evaluationSummary.results : [];
+  if (itemResults.length > 0) {
+    const answerRows = itemResults.map((row) => ({
+      attempt_id: attemptId,
+      user_id: userId,
+      question_id: row.questionId || null,
+      question_key: String(row.questionKey),
+      question_type: String(row.questionType || 'mcq'),
+      unit_number: Math.max(1, Number(row.unitNumber || 1)),
+      question_text: String(row.questionText || ''),
+      student_answer: String(row.studentAnswer || ''),
+      is_marked_for_review: Boolean(row.isMarkedForReview),
+      max_marks: Number(row.maxMarks || 1),
+      marks_awarded: Number(row.marksAwarded || 0),
+      is_correct: Boolean(row.isCorrect),
+      is_ai_estimated: Boolean(row.isAiEstimated),
+      evaluation_method: String(row.evaluationMethod || 'programmatic'),
+      evaluation_json: row,
+      feedback_en: String(row.feedback || ''),
+      feedback_ta: ''
+    }));
+    await supabase.from('mock_test_answers').upsert(answerRows, { onConflict: 'attempt_id,question_key' });
+  }
+
+  return { ok: true, attempt: updated };
+}
+
+export { computeStudentExamAnalytics } from './exam-helpers.js';
+
+// Revision Planner CRUD
+export async function fetchRevisionPlans(userId) {
+  if (!isSupabaseConfigured() || !userId) return [];
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('revision_plans')
+    .select('*')
+    .eq('user_id', userId)
+    .order('exam_date', { ascending: true });
+  if (error || !data) return [];
+  return data;
+}
+
+export async function fetchRevisionProgress(userId, planId = '') {
+  if (!isSupabaseConfigured() || !userId) return [];
+  const supabase = getSupabaseClient();
+  let query = supabase
+    .from('revision_progress')
+    .select('*')
+    .eq('user_id', userId)
+    .order('unit_number', { ascending: true });
+  if (planId) query = query.eq('plan_id', planId);
+  const { data, error } = await query;
+  if (error || !data) return [];
+  return data;
+}
+
+export async function createRevisionPlan(userId, payload, unitOptions = []) {
+  if (!isSupabaseConfigured() || !userId) {
+    return { ok: false, error: 'Sign in with Supabase to save revision plans.' };
+  }
+  const supabase = getSupabaseClient();
+  const selectedUnits = Array.isArray(payload.targetUnits) && payload.targetUnits.length
+    ? payload.targetUnits.map(Number)
+    : [1, 2, 3, 4, 5];
+
+  const { data: plan, error } = await supabase
+    .from('revision_plans')
+    .insert({
+      user_id: userId,
+      subject_id: payload.subjectId,
+      plan_title: payload.planTitle,
+      exam_date: payload.examDate || null,
+      daily_target_minutes: Math.max(10, Number(payload.dailyTargetMinutes || 60)),
+      daily_target_questions: Math.max(1, Number(payload.dailyTargetQuestions || 10)),
+      target_units_json: selectedUnits,
+      reminder_enabled: payload.reminderEnabled !== false,
+      reminder_time: payload.reminderTime || '19:00',
+      notes: payload.notes || ''
+    })
+    .select()
+    .single();
+
+  if (error || !plan) return { ok: false, error: error ? error.message : 'Unable to save revision plan.' };
+
+  const progressRows = selectedUnits.map((unitNum) => {
+    const matchedUnit = (unitOptions || []).find((u) => Number(u.unit_number) === Number(unitNum));
+    return {
+      plan_id: plan.id,
+      user_id: userId,
+      subject_id: payload.subjectId,
+      unit_number: Number(unitNum),
+      topic_title: matchedUnit ? matchedUnit.title : `Unit ${unitNum}`,
+      target_date: payload.examDate || null,
+      status: 'pending'
+    };
+  });
+
+  if (progressRows.length) {
+    await supabase.from('revision_progress').insert(progressRows);
+  }
+  return { ok: true, plan };
+}
+
+export async function updateRevisionProgressStatus(userId, progressId, status, minutesSpent = 0) {
+  if (!isSupabaseConfigured() || !userId || !progressId) return { ok: false, error: 'Invalid input.' };
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('revision_progress')
+    .update({
+      status,
+      completed_at: status === 'completed' ? new Date().toISOString() : null,
+      minutes_spent: Number(minutesSpent || 0)
+    })
+    .eq('id', progressId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, row: data };
+}
+
+export async function deleteRevisionPlan(userId, planId) {
+  if (!isSupabaseConfigured() || !userId || !planId) return { ok: false, error: 'Invalid plan ID.' };
+  const supabase = getSupabaseClient();
+  const { error } = await supabase
+    .from('revision_plans')
+    .delete()
+    .eq('id', planId)
+    .eq('user_id', userId);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+// ============================================================================
+// Phase 5: Admin Examination Management Operations (Strictly is_admin() RLS)
+// ============================================================================
+
+export async function adminSaveExamSyllabus(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const row = {
+    subject_id: payload.subject_id,
+    university: payload.university || 'General University',
+    college: payload.college || '',
+    degree: payload.degree || 'B.Com',
+    department: payload.department || 'Commerce',
+    semester: payload.semester || 'Semester I',
+    regulation_year: payload.regulation_year || '',
+    syllabus_text_en: payload.syllabus_text_en || '',
+    syllabus_text_ta: payload.syllabus_text_ta || '',
+    exam_pattern_json: payload.exam_pattern_json || {},
+    is_verified_source: Boolean(payload.is_verified_source),
+    source_reference: payload.source_reference || '',
+    created_by: authContext.user.id
+  };
+  const { data, error } = await supabase.from('exam_syllabus').insert(row).select().single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'SAVE_SYLLABUS', 'exam_syllabus', data.id, `Added syllabus for ${row.subject_id} (${row.university})`);
+  return data;
+}
+
+export async function adminDeleteExamSyllabus(authContext, id) {
+  const supabase = requireAdminClient(authContext);
+  const { error } = await supabase.from('exam_syllabus').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function adminSaveExamUnit(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const row = {
+    subject_id: payload.subject_id,
+    unit_number: Number(payload.unit_number || 1),
+    title: payload.title,
+    title_ta: payload.title_ta || '',
+    topics_en: payload.topics_en || '',
+    topics_ta: payload.topics_ta || '',
+    definitions_en: payload.definitions_en || '',
+    definitions_ta: payload.definitions_ta || '',
+    revision_notes_en: payload.revision_notes_en || '',
+    revision_notes_ta: payload.revision_notes_ta || '',
+    weightage_marks: Number(payload.weightage_marks || 20)
+  };
+  const { data, error } = await supabase
+    .from('exam_units')
+    .upsert(row, { onConflict: 'subject_id,unit_number' })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'SAVE_EXAM_UNIT', 'exam_units', data.id, `Saved Unit ${row.unit_number} for ${row.subject_id}`);
+  return data;
+}
+
+export async function adminSaveExamQuestion(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const row = {
+    subject_id: payload.subject_id,
+    unit_number: Math.max(1, Number(payload.unit_number || 1)),
+    chapter_name: payload.chapter_name || '',
+    question_type: payload.question_type || 'short_answer',
+    marks: Math.max(1, Number(payload.marks || 5)),
+    difficulty: payload.difficulty || 'intermediate',
+    language: payload.language || 'bilingual',
+    question_en: payload.question_en,
+    question_ta: payload.question_ta || '',
+    options_json: Array.isArray(payload.options_json) ? payload.options_json : [],
+    correct_answer: payload.correct_answer || '',
+    model_answer_en: payload.model_answer_en || '',
+    model_answer_ta: payload.model_answer_ta || '',
+    explanation_en: payload.explanation_en || '',
+    explanation_ta: payload.explanation_ta || '',
+    marking_scheme_json: Array.isArray(payload.marking_scheme_json) ? payload.marking_scheme_json : [],
+    source_type: payload.source_type || 'admin_curated',
+    source_reference: payload.source_reference || 'Curated by Admin',
+    is_verified: Boolean(payload.is_verified),
+    is_important: Boolean(payload.is_important),
+    is_published: payload.is_published !== false,
+    paper_id: payload.paper_id || null,
+    created_by: authContext.user.id
+  };
+  const { data, error } = await supabase.from('exam_questions').insert(row).select().single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'CREATE_EXAM_QUESTION', 'exam_questions', data.id, `Added ${row.marks}M exam question (${row.subject_id})`);
+  return data;
+}
+
+export async function adminDeleteExamQuestion(authContext, id) {
+  const supabase = requireAdminClient(authContext);
+  const { error } = await supabase.from('exam_questions').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'DELETE_EXAM_QUESTION', 'exam_questions', id, 'Deleted exam question');
+}
+
+export async function adminUploadExamPaper(authContext, { file, metadata }) {
+  const supabase = requireAdminClient(authContext);
+  let storagePath = '';
+  let usedBucket = 'exam-papers';
+  let fileName = '';
+  let fileSize = 0;
+
+  if (file) {
+    const uploadRes = await adminUploadEducationalFile(authContext, {
+      file,
+      bucket: 'exam-papers',
+      subjectId: metadata.subject_id || 'general',
+      materialKind: String(file.type || '').startsWith('image/') ? 'image' : 'pdf',
+      isPremium: false
+    });
+    if (uploadRes.error) throw uploadRes.error;
+    storagePath = uploadRes.path;
+    usedBucket = uploadRes.bucket;
+    fileName = file.name;
+    fileSize = Number(file.size || 0);
+  }
+
+  const row = {
+    subject_id: metadata.subject_id,
+    title: metadata.title,
+    title_ta: metadata.title_ta || '',
+    university: metadata.university || '',
+    college: metadata.college || '',
+    department: metadata.department || 'Commerce',
+    degree: metadata.degree || 'B.Com',
+    semester: metadata.semester || '',
+    exam_year: metadata.exam_year ? Number(metadata.exam_year) : null,
+    exam_month: metadata.exam_month || '',
+    max_marks: Number(metadata.max_marks || 75),
+    duration_minutes: Number(metadata.duration_minutes || 180),
+    bucket_id: usedBucket,
+    storage_path: storagePath,
+    file_name: fileName,
+    file_size: fileSize,
+    is_verified_paper: Boolean(metadata.is_verified_paper),
+    source_reference: metadata.source_reference || '',
+    uploaded_by: authContext.user.id
+  };
+
+  const { data, error } = await supabase.from('exam_papers').insert(row).select().single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'UPLOAD_EXAM_PAPER', 'exam_papers', data.id, `Uploaded exam paper: ${row.title}`);
+  return data;
+}
+
+export async function adminDeleteExamPaper(authContext, paperRow) {
+  const supabase = requireAdminClient(authContext);
+  if (paperRow.storage_path) {
+    await supabase.storage.from(paperRow.bucket_id || 'exam-papers').remove([paperRow.storage_path]);
+  }
+  const { error } = await supabase.from('exam_papers').delete().eq('id', paperRow.id);
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'DELETE_EXAM_PAPER', 'exam_papers', paperRow.id, `Deleted exam paper ${paperRow.title}`);
+}
+
+export async function adminApproveExtractedQuestions(authContext, paperId, subjectId, extractedItems = []) {
+  const supabase = requireAdminClient(authContext);
+  const rows = (extractedItems || []).map((q) => ({
+    subject_id: subjectId,
+    unit_number: Math.max(1, Number(q.unit_number || 1)),
+    question_type: q.question_type || 'short_answer',
+    marks: Math.max(1, Number(q.marks || 5)),
+    difficulty: 'university',
+    language: 'en',
+    question_en: q.question_en || '',
+    source_type: 'verified_pyq',
+    source_reference: `Extracted & Approved from Paper ${paperId}`,
+    is_verified: true,
+    is_important: true,
+    is_published: true,
+    paper_id: paperId,
+    created_by: authContext.user.id
+  }));
+
+  if (rows.length > 0) {
+    const { error } = await supabase.from('exam_questions').insert(rows);
+    if (error) throw new Error(error.message);
+  }
+  await supabase.from('exam_papers').update({ extraction_status: 'approved' }).eq('id', paperId);
+  await adminLogActivity(authContext, 'APPROVE_EXTRACTED_PYQ', 'exam_papers', paperId, `Published ${rows.length} reviewed questions`);
+  return { count: rows.length };
+}
+
+export async function adminSavePatternMockTest(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const row = {
+    subject_id: payload.subject_id,
+    title: payload.title,
+    title_ta: payload.title_ta || '',
+    test_type: payload.test_type || 'pattern',
+    audience: payload.audience || 'college',
+    duration_minutes: Math.max(5, Number(payload.duration_minutes || 60)),
+    total_marks: Math.max(5, Number(payload.maximum_marks || 50)),
+    maximum_marks: Math.max(5, Number(payload.maximum_marks || 50)),
+    difficulty: payload.difficulty || 'university',
+    university_name: payload.university_name || '',
+    scheduled_date: payload.scheduled_date || null,
+    reveal_answers_at: payload.reveal_answers_at || null,
+    is_official_pattern: Boolean(payload.is_official_pattern),
+    is_premium: Boolean(payload.is_premium),
+    test_configuration: payload.test_configuration || {},
+    created_by: authContext.user.id
+  };
+  const { data, error } = await supabase.from('mock_tests').insert(row).select().single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'CREATE_EXAM_PATTERN_TEST', 'mock_tests', data.id, `Published exam test: ${row.title}`);
+  return data;
+}
+
+export async function adminFetchAllMockTestAttempts(authContext) {
+  const supabase = requireAdminClient(authContext);
+  const { data, error } = await supabase
+    .from('mock_test_attempts')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function adminSeedExamBankToSupabase(authContext) {
+  const supabase = requireAdminClient(authContext);
+  const bank = getExamBankFallback();
+  const counts = { subjects: 0, units: 0, syllabi: 0, questions: 0 };
+
+  if (Array.isArray(bank.EXAM_SUBJECTS) && bank.EXAM_SUBJECTS.length) {
+    await supabase.from('exam_subjects').upsert(bank.EXAM_SUBJECTS, { onConflict: 'id' });
+    counts.subjects = bank.EXAM_SUBJECTS.length;
+  }
+
+  if (Array.isArray(bank.EXAM_UNITS) && bank.EXAM_UNITS.length) {
+    const unitRows = bank.EXAM_UNITS.map((u) => ({
+      subject_id: u.subject_id,
+      unit_number: u.unit_number,
+      title: u.title,
+      title_ta: u.title_ta,
+      topics_en: u.topics_en,
+      topics_ta: u.topics_ta,
+      definitions_en: u.definitions_en,
+      definitions_ta: u.definitions_ta,
+      revision_notes_en: u.revision_notes_en,
+      revision_notes_ta: u.revision_notes_ta,
+      weightage_marks: u.weightage_marks || 20
+    }));
+    await supabase.from('exam_units').upsert(unitRows, { onConflict: 'subject_id,unit_number' });
+    counts.units = unitRows.length;
+  }
+
+  const { data: existingSyllabi } = await supabase.from('exam_syllabus').select('subject_id');
+  const seenSy = new Set((existingSyllabi || []).map((s) => s.subject_id));
+  const newSyllabi = (bank.EXAM_SYLLABI || [])
+    .filter((s) => !seenSy.has(s.subject_id))
+    .map((s) => ({
+      subject_id: s.subject_id,
+      university: s.university,
+      college: s.college,
+      degree: s.degree,
+      department: s.department,
+      semester: s.semester,
+      regulation_year: s.regulation_year,
+      syllabus_text_en: s.syllabus_text_en,
+      syllabus_text_ta: s.syllabus_text_ta,
+      exam_pattern_json: s.exam_pattern_json || {},
+      is_verified_source: false,
+      source_reference: s.source_reference,
+      created_by: authContext.user.id
+    }));
+  if (newSyllabi.length) {
+    await supabase.from('exam_syllabus').insert(newSyllabi);
+    counts.syllabi = newSyllabi.length;
+  }
+
+  const { data: existingQs } = await supabase.from('exam_questions').select('question_en');
+  const seenQs = new Set((existingQs || []).map((q) => String(q.question_en || '').toLowerCase()));
+  const newQs = (bank.EXAM_QUESTIONS || [])
+    .filter((q) => q.question_en && !seenQs.has(q.question_en.toLowerCase()))
+    .map((q) => ({
+      subject_id: q.subject_id,
+      unit_number: q.unit_number,
+      chapter_name: q.chapter_name || '',
+      question_type: q.question_type,
+      marks: q.marks,
+      difficulty: q.difficulty,
+      language: 'bilingual',
+      question_en: q.question_en,
+      question_ta: q.question_ta || '',
+      options_json: q.options_json || [],
+      correct_answer: q.correct_answer || '',
+      model_answer_en: q.model_answer_en || '',
+      model_answer_ta: q.model_answer_ta || '',
+      explanation_en: q.explanation_en || '',
+      explanation_ta: q.explanation_ta || '',
+      source_type: q.source_type || 'practice_bank',
+      source_reference: q.source_reference || 'Accountify Bilingual Practice Bank',
+      is_verified: Boolean(q.is_verified),
+      is_important: Boolean(q.is_important),
+      is_published: true,
+      created_by: authContext.user.id
+    }));
+  if (newQs.length) {
+    await supabase.from('exam_questions').insert(newQs);
+    counts.questions = newQs.length;
+  }
+
+  await adminLogActivity(authContext, 'SEED_EXAM_BANK', 'exam_questions', 'phase5', 'Synced Phase 5 bilingual exam bank to Supabase', counts);
+  return { ok: true, counts };
 }

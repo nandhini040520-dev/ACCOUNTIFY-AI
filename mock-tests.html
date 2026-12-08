@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Practice &amp; Mock Tests — Accountify AI</title>
-  <meta name="description" content="Online accountancy exams with MCQ, True/False, Fill-in-the-Blank questions, countdown timer, scoring, and history.">
+  <title>Mock Tests &amp; Timed Examinations — Accountify AI</title>
+  <meta name="description" content="Configurable accountancy mock test builder, timed examination runner with question palette & auto-save, AI step-marking evaluation, and score analytics.">
   <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
@@ -25,15 +25,94 @@
       <main class="app-content">
         <div id="testsStatusBanner" class="form-feedback" role="status" aria-live="polite"></div>
 
-        <!-- View 1: Catalog + Test History -->
+        <!-- View 1: Custom Mock Test Builder + Published Tests + History -->
         <div id="testCatalogView">
+          <!-- Custom Mock Test & Pattern Builder -->
+          <section class="card fade-in" style="margin-bottom:22px;" aria-label="Custom Mock Test Builder">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Custom Mock Test &amp; University Pattern Builder</h2>
+                <p class="text-dim" style="font-size:12.5px;">Configure subject, unit/full syllabus, difficulty, duration, and question formats — or launch a university Section A/B/C pattern</p>
+              </div>
+              <a href="exam-preparation.html" class="btn btn-secondary btn-sm">Back to Exam Centre</a>
+            </div>
+
+            <form id="customMockBuilderForm">
+              <div class="grid-3" style="gap:12px; margin-bottom:12px;">
+                <div>
+                  <label class="form-label" for="builderSubject">Subject</label>
+                  <select id="builderSubject" class="form-control"></select>
+                </div>
+                <div>
+                  <label class="form-label" for="builderUnit">Unit / Coverage</label>
+                  <select id="builderUnit" class="form-control">
+                    <option value="all">Full Syllabus (All Units)</option>
+                    <option value="1">Unit 1 Focus</option>
+                    <option value="2">Unit 2 Focus</option>
+                    <option value="3">Unit 3 Focus</option>
+                    <option value="4">Unit 4 Focus</option>
+                    <option value="5">Unit 5 Focus</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" for="builderPattern">Exam Pattern Mode</label>
+                  <select id="builderPattern" class="form-control">
+                    <option value="custom">Custom Selection</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-3" style="gap:12px; margin-bottom:12px;">
+                <div>
+                  <label class="form-label" for="builderDifficulty">Difficulty Level</label>
+                  <select id="builderDifficulty" class="form-control">
+                    <option value="all">Mixed Difficulty</option>
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                    <option value="university">University Pattern</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" for="builderDuration">Duration (Minutes)</label>
+                  <input id="builderDuration" type="number" class="form-control" min="5" max="180" value="30">
+                </div>
+                <div>
+                  <label class="form-label" for="builderCount">Max Questions</label>
+                  <input id="builderCount" type="number" class="form-control" min="1" max="30" value="8">
+                </div>
+              </div>
+
+              <div style="margin-bottom:14px;">
+                <label class="form-label">Question Types Included</label>
+                <div id="builderQuestionTypes" style="display:flex; flex-wrap:wrap; gap:8px;">
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="mcq" checked> MCQ</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="true_false" checked> True/False</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="fill_blank" checked> Fill Blank</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="short_answer" checked> Short Answer</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="long_answer" checked> Long Essay</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="numerical" checked> Numerical</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="journal_entry" checked> Journal Entry</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="ledger" checked> Ledger</label>
+                  <label class="badge" style="cursor:pointer;"><input type="checkbox" value="financial_statement" checked> Financial Statement</label>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                <button type="submit" id="startCustomExamBtn" class="btn btn-primary">Launch Timed Examination</button>
+                <button type="button" id="resumeActiveExamBtn" class="btn btn-secondary hidden">Resume Unfinished Attempt</button>
+              </div>
+            </form>
+          </section>
+
           <section class="filter-toolbar fade-in" aria-label="Mock Test Filters">
             <select id="testTypeFilter" class="form-control filter-select" aria-label="Filter by test type">
-              <option value="all">All Test Modes</option>
+              <option value="all">All Published Tests</option>
               <option value="topic">Topic-Wise Test</option>
               <option value="unit">Unit-Wise Test</option>
               <option value="full_syllabus">Full Syllabus Mock</option>
               <option value="semester">Semester Exam Practice</option>
+              <option value="pattern">University Pattern Exam</option>
             </select>
 
             <select id="testAudienceFilter" class="form-control filter-select" aria-label="Filter by audience">
@@ -51,19 +130,22 @@
           <section class="card fade-in" aria-label="Test History and Performance">
             <div class="panel-header">
               <div>
-                <h2 class="panel-title">Your Test History &amp; Performance</h2>
-                <p class="text-dim" style="font-size:12.5px;">Real scores recorded in Supabase <code>public.test_attempts</code></p>
+                <h2 class="panel-title">Your Examination History &amp; Score Log</h2>
+                <p class="text-dim" style="font-size:12.5px;">Real attempt records saved in Supabase <code>mock_test_attempts</code> and <code>test_attempts</code></p>
               </div>
-              <span id="avgPerformanceBadge" class="badge badge-blue">No attempts yet</span>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <span id="avgPerformanceBadge" class="badge badge-blue">No attempts yet</span>
+                <a href="exam-analytics.html" class="btn btn-secondary btn-sm">Analytics</a>
+              </div>
             </div>
             <div id="testHistoryContainer"></div>
           </section>
         </div>
 
-        <!-- View 2: Active Timed Exam Runner -->
+        <!-- View 2: Realistic Timed Exam Runner -->
         <div id="testRunnerView" class="hidden fade-in"></div>
 
-        <!-- View 3: Graded Result & Explanations -->
+        <!-- View 3: Graded Result, AI Evaluation & Answer Key (Gated by reveal_answers_at) -->
         <div id="testResultsView" class="hidden fade-in"></div>
       </main>
     </div>
@@ -71,6 +153,7 @@
 
   <script src="js/data.js"></script>
   <script src="js/curriculum-data.js"></script>
+  <script src="js/exam-data.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/accounting-engine.js"></script>
   <script src="js/main.js"></script>

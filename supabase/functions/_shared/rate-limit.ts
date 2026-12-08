@@ -10,7 +10,9 @@ export type AiRequestType =
   | 'ai-accounting-solver'
   | 'ai-question-scanner'
   | 'ai-error-detective'
-  | 'ai-practice-evaluator';
+  | 'ai-practice-evaluator'
+  | 'ai-exam-evaluator'
+  | 'ai-paper-extractor';
 
 export interface RateLimitDecision {
   allowed: boolean;
@@ -35,7 +37,9 @@ const DEFAULT_LIMITS: Record<AiRequestType, RateLimitConfig> = {
   'ai-accounting-solver': { perMinuteLimit: 8, freeDailyLimit: 50, premiumDailyLimit: 250 },
   'ai-question-scanner': { perMinuteLimit: 6, freeDailyLimit: 30, premiumDailyLimit: 150 },
   'ai-error-detective': { perMinuteLimit: 8, freeDailyLimit: 50, premiumDailyLimit: 250 },
-  'ai-practice-evaluator': { perMinuteLimit: 10, freeDailyLimit: 60, premiumDailyLimit: 300 }
+  'ai-practice-evaluator': { perMinuteLimit: 10, freeDailyLimit: 60, premiumDailyLimit: 300 },
+  'ai-exam-evaluator': { perMinuteLimit: 8, freeDailyLimit: 40, premiumDailyLimit: 250 },
+  'ai-paper-extractor': { perMinuteLimit: 4, freeDailyLimit: 20, premiumDailyLimit: 100 }
 };
 
 // Per-isolate burst window guard (defense-in-depth alongside ai_usage table)

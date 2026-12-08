@@ -150,6 +150,8 @@ function getSafeRedirectTarget(rawTarget) {
     'practice-panel.html',
     'profile.html',
     'exam-preparation.html',
+    'exam-analytics.html',
+    'revision-planner.html',
     'pricing.html',
     'admin.html',
     'admin-login.html',

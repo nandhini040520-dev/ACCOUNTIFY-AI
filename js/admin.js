@@ -44,8 +44,25 @@ import {
   adminUpdateStudentProfile,
   adminFetchAnalyticsSnapshot,
   adminSeedCurriculumToSupabase,
+  fetchExamSubjects,
+  fetchExamUnits,
+  fetchExamSyllabus,
+  fetchExamQuestions,
+  fetchExamPapers,
+  adminSaveExamSyllabus,
+  adminDeleteExamSyllabus,
+  adminSaveExamUnit,
+  adminSaveExamQuestion,
+  adminDeleteExamQuestion,
+  adminUploadExamPaper,
+  adminDeleteExamPaper,
+  adminApproveExtractedQuestions,
+  adminSavePatternMockTest,
+  adminFetchAllMockTestAttempts,
+  adminSeedExamBankToSupabase,
   subscribeToRealtimeChanges
 } from './content-service.js';
+import { invokeAiEdgeFunction } from './ai-service.js';
 import { isAdminUser } from './subscription.js';
 
 function initAdminCms() {
@@ -67,6 +84,7 @@ function initAdminCms() {
     { key: 'notes', label: 'Notes' },
     { key: 'formulas', label: 'Formulas' },
     { key: 'tests', label: 'Mock Tests' },
+    { key: 'exams', label: 'Exam Management' },
     { key: 'subjects', label: 'Subjects & Chapters' }
   ];
 
@@ -81,6 +99,12 @@ function initAdminCms() {
   let tests = [];
   let books = [];
   let uploadedFiles = [];
+  let examSubjects = [];
+  let examUnits = [];
+  let examSyllabi = [];
+  let examQuestions = [];
+  let examPapers = [];
+  let studentExamAttempts = [];
   let realtimeCleanup = null;
   let analytics = {
     stats: {},
@@ -1352,6 +1376,468 @@ function initAdminCms() {
     });
   }
 
+  function renderExamsAdmin() {
+    const subjOpts = (examSubjects.length ? examSubjects : subjects)
+      .map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.title || s.name || s.id)}</option>`)
+      .join('');
+    const profById = new Map((analytics.profiles || []).map((p) => [p.id, p]));
+
+    container.innerHTML = `
+      <div class="card" style="margin-bottom:18px;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Phase 5 Examination Bank &amp; Assessment Management</h2>
+            <p class="text-dim" style="font-size:12.5px;">Manage 10 exam subjects, university syllabi, units, 2/5/10/13/16-mark questions, PYQ PDFs + AI extraction review, scheduled exam dates &amp; reveal locks.</p>
+          </div>
+          <button type="button" id="seedExamBankBtn" class="btn btn-primary btn-sm">Sync 10-Subject Exam Bank to Supabase</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <span class="badge badge-blue">Exam Subjects: ${examSubjects.length}</span>
+          <span class="badge badge-blue">Units: ${examUnits.length}</span>
+          <span class="badge badge-green">Syllabi: ${examSyllabi.length}</span>
+          <span class="badge badge-indigo">Questions: ${examQuestions.length}</span>
+          <span class="badge badge-amber">Papers: ${examPapers.length}</span>
+          <span class="badge badge-green">Student Exam Attempts: ${studentExamAttempts.length}</span>
+        </div>
+      </div>
+
+      <div class="grid-2" style="align-items:start; margin-bottom:18px;">
+        <!-- Add Exam Question -->
+        <article class="card">
+          <h3 class="panel-title" style="margin-bottom:12px;">Add Exam / Important Question &amp; Marking Key</h3>
+          <form id="adminExamQuestionForm">
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Subject</label>
+                <select id="adminEqSubject" class="form-control">${subjOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Unit Number</label>
+                <input id="adminEqUnit" type="number" class="form-control" min="1" max="10" value="1">
+              </div>
+            </div>
+            <div class="grid-3" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Question Type</label>
+                <select id="adminEqType" class="form-control">
+                  <option value="mcq">MCQ</option>
+                  <option value="true_false">True/False</option>
+                  <option value="fill_blank">Fill Blank</option>
+                  <option value="short_answer" selected>Short Answer</option>
+                  <option value="long_answer">Long Answer</option>
+                  <option value="numerical">Numerical</option>
+                  <option value="journal_entry">Journal Entry</option>
+                  <option value="ledger">Ledger</option>
+                  <option value="financial_statement">Financial Statement</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Marks</label>
+                <input id="adminEqMarks" type="number" class="form-control" min="1" max="100" value="5">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Difficulty</label>
+                <select id="adminEqDifficulty" class="form-control">
+                  <option value="beginner">Beginner</option>
+                  <option value="intermediate" selected>Intermediate</option>
+                  <option value="advanced">Advanced</option>
+                  <option value="university">University</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Question Text (English)</label>
+              <textarea id="adminEqEn" class="form-control" rows="2" required></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Question Text (Tamil / தமிழ்)</label>
+              <textarea id="adminEqTa" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Options (Comma-separated for MCQ/T-F)</label>
+              <input id="adminEqOptions" type="text" class="form-control" placeholder="Option A, Option B, Option C, Option D">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Short Correct Answer Key</label>
+              <input id="adminEqCorrect" type="text" class="form-control" placeholder="Exact MCQ option or key answer">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Model Solution (English)</label>
+              <textarea id="adminEqModelEn" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Source Reference</label>
+              <input id="adminEqSource" type="text" class="form-control" value="Admin Curated Question Bank">
+            </div>
+            <div style="display:flex; gap:12px; margin-bottom:12px;">
+              <label class="badge" style="cursor:pointer;"><input id="adminEqVerified" type="checkbox" checked> Verified Syllabus / PYQ</label>
+              <label class="badge" style="cursor:pointer;"><input id="adminEqImportant" type="checkbox" checked> Mark Important</label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Save Exam Question</button>
+          </form>
+        </article>
+
+        <!-- Publish Pattern Mock Test & Reveal Settings -->
+        <article class="card">
+          <h3 class="panel-title" style="margin-bottom:12px;">Configure Pattern / Scheduled Exam</h3>
+          <form id="adminPatternTestForm" style="margin-bottom:18px;">
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Subject</label>
+                <select id="adminPtSubject" class="form-control">${subjOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Exam Title</label>
+                <input id="adminPtTitle" type="text" class="form-control" placeholder="e.g., B.Com Sem I Model Exam" required>
+              </div>
+            </div>
+            <div class="grid-3" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Duration (Mins)</label>
+                <input id="adminPtDuration" type="number" class="form-control" min="5" max="180" value="60">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Max Marks</label>
+                <input id="adminPtMarks" type="number" class="form-control" min="5" max="100" value="50">
+              </div>
+              <div class="form-group">
+                <label class="form-label">University Name</label>
+                <input id="adminPtUni" type="text" class="form-control" placeholder="e.g., University of Madras">
+              </div>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Scheduled Exam Date (Optional)</label>
+                <input id="adminPtScheduled" type="datetime-local" class="form-control">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Reveal Answer Key At (Optional)</label>
+                <input id="adminPtRevealAt" type="datetime-local" class="form-control">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Publish Exam Configuration</button>
+          </form>
+
+          <hr style="border-color:var(--border-subtle); margin:16px 0;">
+
+          <h3 class="panel-title" style="margin-bottom:10px;">Add University / College Syllabus</h3>
+          <form id="adminSyllabusForm">
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Subject</label>
+                <select id="adminSySubject" class="form-control">${subjOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">University &amp; Semester</label>
+                <input id="adminSyUni" type="text" class="form-control" placeholder="e.g., Bharathiar University — Sem II" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Syllabus Topics (EN)</label>
+              <textarea id="adminSyText" class="form-control" rows="2" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm">Save University Syllabus</button>
+          </form>
+        </article>
+      </div>
+
+      <!-- Previous Year Paper Upload & AI OCR Review Queue -->
+      <div class="grid-2" style="align-items:start; margin-bottom:18px;">
+        <article class="card">
+          <h3 class="panel-title" style="margin-bottom:12px;">Upload PYQ Paper &amp; AI Extraction</h3>
+          <form id="adminExamPaperForm" style="margin-bottom:16px;">
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Subject</label>
+                <select id="adminEpSubject" class="form-control">${subjOpts}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Paper Title</label>
+                <input id="adminEpTitle" type="text" class="form-control" placeholder="e.g., Corporate Accounting Nov 2024" required>
+              </div>
+            </div>
+            <div class="grid-3" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">University</label>
+                <input id="adminEpUni" type="text" class="form-control" placeholder="University">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Exam Year</label>
+                <input id="adminEpYear" type="number" class="form-control" value="2024">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Semester</label>
+                <input id="adminEpSem" type="text" class="form-control" placeholder="Sem III">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Upload Paper PDF or Scan Image (max 15 MB)</label>
+              <input id="adminEpFile" type="file" class="form-control" accept=".pdf,image/png,image/jpeg,image/webp">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Optional Pasted Paper Text for Instant AI Extraction</label>
+              <textarea id="adminEpRawText" class="form-control" rows="2" placeholder="Paste raw paper text to run ai-paper-extractor review..."></textarea>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary btn-sm">Upload Exam Paper</button>
+              <button type="button" id="runPaperExtractBtn" class="btn btn-secondary btn-sm">Run AI Question Extractor (Admin Review)</button>
+            </div>
+          </form>
+
+          <h4 style="font-size:13.5px; margin-bottom:8px;">Uploaded Exam Papers (${examPapers.length})</h4>
+          <div style="max-height:240px; overflow-y:auto;">
+            ${examPapers.length ? examPapers.map((p) => `
+              <div style="padding:8px; border:1px solid var(--border-subtle); border-radius:8px; margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; gap:8px;">
+                  <strong>${ui.escapeHtml(p.title)} (${p.exam_year || '—'})</strong>
+                  <span class="badge">${ui.escapeHtml(p.extraction_status || 'none')}</span>
+                </div>
+                <div style="display:flex; gap:8px; margin-top:6px;">
+                  ${p.extraction_status === 'pending_review' ? `<button type="button" class="btn btn-primary btn-sm approve-paper-extract-btn" data-paper-id="${ui.escapeHtml(p.id)}">Approve Extracted Qs</button>` : ''}
+                  <button type="button" class="btn btn-secondary btn-sm delete-exam-paper-btn" data-paper-id="${ui.escapeHtml(p.id)}">Delete</button>
+                </div>
+              </div>
+            `).join('') : '<p class="text-muted" style="font-size:12.5px;">No PYQ papers uploaded yet.</p>'}
+          </div>
+        </article>
+
+        <!-- Student Exam Results Viewer -->
+        <article class="card">
+          <h3 class="panel-title" style="margin-bottom:12px;">Student Mock Exam Results Inspector</h3>
+          <div style="max-height:420px; overflow:auto;">
+            ${studentExamAttempts.length ? `
+              <table class="data-table">
+                <thead><tr><th>Student</th><th>Exam</th><th>Marks</th><th>%</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${studentExamAttempts.slice(0, 40).map((a) => {
+                    const prof = profById.get(a.user_id);
+                    return `
+                      <tr>
+                        <td>${ui.escapeHtml((prof && (prof.full_name || prof.email)) || a.user_id.slice(0, 8))}</td>
+                        <td>${ui.escapeHtml(a.test_title || a.subject_id)}</td>
+                        <td>${a.marks_obtained}/${a.total_marks}</td>
+                        <td><span class="badge ${Number(a.percentage) >= 60 ? 'badge-green' : 'badge-amber'}">${a.percentage}%</span></td>
+                        <td>${ui.escapeHtml(a.status)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            ` : '<p class="text-muted" style="font-size:13px;">No Phase 5 student mock test attempts recorded yet.</p>'}
+          </div>
+        </article>
+      </div>
+
+      <!-- Recent Curated Exam Questions List -->
+      <article class="card">
+        <h3 class="panel-title" style="margin-bottom:10px;">Published Exam Question Bank (${examQuestions.length})</h3>
+        <div style="max-height:320px; overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>Subject</th><th>Unit</th><th>Marks</th><th>Type</th><th>Question</th><th>Verified</th><th>Action</th></tr></thead>
+            <tbody>
+              ${examQuestions.slice(0, 40).map((q) => `
+                <tr>
+                  <td>${ui.escapeHtml(q.subject_id)}</td>
+                  <td>U${q.unit_number}</td>
+                  <td>${q.marks}M</td>
+                  <td>${ui.escapeHtml(q.question_type)}</td>
+                  <td>${ui.escapeHtml(String(q.question_en || '').slice(0, 80))}...</td>
+                  <td>${q.is_verified ? '<span class="badge badge-green">Yes</span>' : '<span class="badge">Practice</span>'}</td>
+                  <td>${/^[0-9a-f-]{36}$/i.test(String(q.id)) ? `<button type="button" class="btn btn-secondary btn-sm delete-exam-q-btn" data-eq-id="${ui.escapeHtml(q.id)}">Delete</button>` : 'Catalog'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    `;
+
+    const seedBtn = document.getElementById('seedExamBankBtn');
+    if (seedBtn) {
+      seedBtn.addEventListener('click', async () => {
+        try {
+          seedBtn.disabled = true;
+          const res = await adminSeedExamBankToSupabase(authContext);
+          showStatus('success', `Exam bank synced: ${res.counts.subjects} subjects, ${res.counts.units} units, ${res.counts.questions} new questions.`);
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Exam bank sync failed.');
+        } finally {
+          seedBtn.disabled = false;
+        }
+      });
+    }
+
+    const eqForm = document.getElementById('adminExamQuestionForm');
+    if (eqForm) {
+      eqForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const optsRaw = document.getElementById('adminEqOptions').value.trim();
+          await adminSaveExamQuestion(authContext, {
+            subject_id: document.getElementById('adminEqSubject').value,
+            unit_number: Number(document.getElementById('adminEqUnit').value || 1),
+            question_type: document.getElementById('adminEqType').value,
+            marks: Number(document.getElementById('adminEqMarks').value || 5),
+            difficulty: document.getElementById('adminEqDifficulty').value,
+            question_en: document.getElementById('adminEqEn').value.trim(),
+            question_ta: document.getElementById('adminEqTa').value.trim(),
+            options_json: optsRaw ? optsRaw.split(',').map((s) => s.trim()).filter(Boolean) : [],
+            correct_answer: document.getElementById('adminEqCorrect').value.trim(),
+            model_answer_en: document.getElementById('adminEqModelEn').value.trim(),
+            source_reference: document.getElementById('adminEqSource').value.trim(),
+            is_verified: document.getElementById('adminEqVerified').checked,
+            is_important: document.getElementById('adminEqImportant').checked
+          });
+          showStatus('success', 'Exam question saved to Supabase!');
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Failed to save exam question.');
+        }
+      });
+    }
+
+    const ptForm = document.getElementById('adminPatternTestForm');
+    if (ptForm) {
+      ptForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const sched = document.getElementById('adminPtScheduled').value;
+          const rev = document.getElementById('adminPtRevealAt').value;
+          await adminSavePatternMockTest(authContext, {
+            subject_id: document.getElementById('adminPtSubject').value,
+            title: document.getElementById('adminPtTitle').value.trim(),
+            duration_minutes: Number(document.getElementById('adminPtDuration').value || 60),
+            maximum_marks: Number(document.getElementById('adminPtMarks').value || 50),
+            university_name: document.getElementById('adminPtUni').value.trim(),
+            scheduled_date: sched ? new Date(sched).toISOString() : null,
+            reveal_answers_at: rev ? new Date(rev).toISOString() : null,
+            is_official_pattern: true
+          });
+          showStatus('success', 'Exam test configuration published!');
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Failed to publish exam configuration.');
+        }
+      });
+    }
+
+    const syForm = document.getElementById('adminSyllabusForm');
+    if (syForm) {
+      syForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminSaveExamSyllabus(authContext, {
+            subject_id: document.getElementById('adminSySubject').value,
+            university: document.getElementById('adminSyUni').value.trim(),
+            syllabus_text_en: document.getElementById('adminSyText').value.trim(),
+            is_verified_source: true,
+            source_reference: document.getElementById('adminSyUni').value.trim()
+          });
+          showStatus('success', 'University syllabus saved!');
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Failed to save syllabus.');
+        }
+      });
+    }
+
+    const epForm = document.getElementById('adminExamPaperForm');
+    let lastUploadedPaper = null;
+    if (epForm) {
+      epForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const fileInput = document.getElementById('adminEpFile');
+          const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+          lastUploadedPaper = await adminUploadExamPaper(authContext, {
+            file,
+            metadata: {
+              subject_id: document.getElementById('adminEpSubject').value,
+              title: document.getElementById('adminEpTitle').value.trim(),
+              university: document.getElementById('adminEpUni').value.trim(),
+              exam_year: document.getElementById('adminEpYear').value,
+              semester: document.getElementById('adminEpSem').value.trim(),
+              is_verified_paper: true
+            }
+          });
+          showStatus('success', 'Previous year exam paper uploaded to Supabase!');
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Paper upload failed.');
+        }
+      });
+    }
+
+    const extractBtn = document.getElementById('runPaperExtractBtn');
+    if (extractBtn) {
+      extractBtn.addEventListener('click', async () => {
+        try {
+          const rawText = document.getElementById('adminEpRawText').value.trim();
+          const subj = document.getElementById('adminEpSubject').value;
+          if (!rawText) {
+            showStatus('info', 'Paste question paper text above to extract candidate questions for Admin Review.');
+            return;
+          }
+          extractBtn.disabled = true;
+          const res = await invokeAiEdgeFunction('ai-paper-extractor', {
+            paperId: lastUploadedPaper ? lastUploadedPaper.id : undefined,
+            subjectName: subj,
+            rawText,
+            language: 'en'
+          });
+          if (!res.ok) throw new Error(res.message || 'Extraction failed');
+          showStatus('success', `Extracted ${(res.data.extractedQuestions || []).length} candidate questions (pending admin review).`);
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'AI paper extractor unavailable.');
+        } finally {
+          extractBtn.disabled = false;
+        }
+      });
+    }
+
+    container.querySelectorAll('.approve-paper-extract-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const paper = examPapers.find((p) => p.id === btn.getAttribute('data-paper-id'));
+        if (!paper) return;
+        try {
+          const res = await adminApproveExtractedQuestions(authContext, paper.id, paper.subject_id, paper.extracted_questions_json);
+          showStatus('success', `Approved and published ${res.count} extracted questions.`);
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Approval failed.');
+        }
+      });
+    });
+
+    container.querySelectorAll('.delete-exam-paper-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const paper = examPapers.find((p) => p.id === btn.getAttribute('data-paper-id'));
+        if (!paper) return;
+        try {
+          await adminDeleteExamPaper(authContext, paper);
+          showStatus('success', 'Exam paper removed.');
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Delete paper failed.');
+        }
+      });
+    });
+
+    container.querySelectorAll('.delete-exam-q-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await adminDeleteExamQuestion(authContext, btn.getAttribute('data-eq-id'));
+          showStatus('success', 'Exam question deleted.');
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Delete failed.');
+        }
+      });
+    });
+  }
+
   function renderSection() {
     if (!container) return;
     if (activeTab === 'overview') renderOverviewAdmin();
@@ -1361,6 +1847,7 @@ function initAdminCms() {
     else if (activeTab === 'notes') renderNotesAdmin();
     else if (activeTab === 'formulas') renderFormulasAdmin();
     else if (activeTab === 'tests') renderTestsAdmin();
+    else if (activeTab === 'exams') renderExamsAdmin();
     else renderSubjectsAdmin();
 
     wireSharedTableActions();
@@ -1368,7 +1855,7 @@ function initAdminCms() {
 
   async function reloadAllAdminData() {
     if (!authContext || !isAdminUser(authContext)) return;
-    const [subjList, chapList, lessonList, notesRes, formulasRes, videosRes, testsRes, booksRes, filesList, snap] = await Promise.all([
+    const [subjList, chapList, lessonList, notesRes, formulasRes, videosRes, testsRes, booksRes, filesList, snap, exSubRes, exUnitRes, exSyRes, exQRes, exPaperRes, exAttRows] = await Promise.all([
       fetchSubjectsList(),
       fetchChaptersList(),
       fetchLessonsList(),
@@ -1378,7 +1865,13 @@ function initAdminCms() {
       fetchMockTestsList(),
       fetchStudyMaterialsList(),
       fetchUploadedFilesList(),
-      adminFetchAnalyticsSnapshot(authContext)
+      adminFetchAnalyticsSnapshot(authContext),
+      fetchExamSubjects(),
+      fetchExamUnits(),
+      fetchExamSyllabus(),
+      fetchExamQuestions({ includeUnpublished: true }),
+      fetchExamPapers(),
+      adminFetchAllMockTestAttempts(authContext).catch(() => [])
     ]);
 
     subjects = subjList || [];
@@ -1391,6 +1884,12 @@ function initAdminCms() {
     books = booksRes.items || [];
     uploadedFiles = filesList || [];
     analytics = snap || analytics;
+    examSubjects = exSubRes.items || [];
+    examUnits = exUnitRes.items || [];
+    examSyllabi = exSyRes.items || [];
+    examQuestions = exQRes.items || [];
+    examPapers = exPaperRes.items || [];
+    studentExamAttempts = exAttRows || [];
     renderSection();
   }
 
@@ -1416,7 +1915,11 @@ function initAdminCms() {
           { table: 'practice_attempts' },
           { table: 'test_attempts' },
           { table: 'ai_usage' },
-          { table: 'admin_activity' }
+          { table: 'admin_activity' },
+          { table: 'exam_questions' },
+          { table: 'exam_papers' },
+          { table: 'mock_test_attempts' },
+          { table: 'mock_tests' }
         ],
         () => reloadAllAdminData()
       );

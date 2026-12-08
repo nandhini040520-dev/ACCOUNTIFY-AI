@@ -22,7 +22,8 @@ Accountify AI is a bilingual (**English & தமிழ்**) AI-powered Accounta
   - `ai-question-scanner`: JPG/PNG upload & camera OCR with mandatory human confirmation before solving.
   - `ai-error-detective`: Audits student calculations and Dr/Cr entries while recognizing valid alternative accounting treatments.
 - **Student Dashboard, Accounting Lab & Mock Tests ([dashboard.html](dashboard.html), [accounting-lab.html](accounting-lab.html), [mock-tests.html](mock-tests.html), [exam-preparation.html](exam-preparation.html)):** Real-time Supabase telemetry, weak-topic analytics, interactive 10-tool Accounting Lab persisted to `accounting_lab_runs`, timed MCQ/True-False/Fill-Blank tests (`test_attempts`), and live exam revision tracking.
-- **Full Supabase Integration & Realtime Sync:** Idempotent schema, strict Row Level Security (RLS), private Storage buckets (`books`, `notes`, `documents`, `images`, `study-materials`), and `supabase_realtime` change subscriptions.
+- **Smart Exam Preparation & Assessment System ([exam-preparation.html](exam-preparation.html), [mock-tests.html](mock-tests.html), [exam-analytics.html](exam-analytics.html), [revision-planner.html](revision-planner.html), [js/exam-data.js](js/exam-data.js)):** Complete Phase 5 bilingual (**English & தமிழ்**) university exam platform across 10 core Accountancy subjects (Units 1–5), 2/5/10/13/16-mark important questions, Previous Year Question Bank (`exam_papers`) with private `exam-papers` storage bucket & AI extraction (`ai-paper-extractor`) requiring admin review, syllabus-aware AI Study Assistant, Custom Mock Test Builder & Section A/B/C university patterns across all 9 formats (`mcq`, `true_false`, `fill_blank`, `short_answer`, `long_answer`, `numerical`, `journal_entry`, `ledger`, `financial_statement`), refresh-safe countdown exam runner, automatic programmatic + AI step-marking evaluation (`ai-exam-evaluator`), configurable `reveal_answers_at` answer-key lock, performance analytics, and revision scheduling.
+- **Full Supabase Integration & Realtime Sync:** Idempotent schema, strict Row Level Security (RLS), private Storage buckets (`books`, `notes`, `documents`, `images`, `study-materials`, `exam-papers`), and `supabase_realtime` change subscriptions.
 
 ---
 
@@ -54,6 +55,8 @@ accountancy ai/
   mock-tests.html
   accounting-lab.html
   exam-preparation.html
+  exam-analytics.html
+  revision-planner.html
   tutor.html
   solver.html
   question-scanner.html
@@ -81,6 +84,7 @@ accountancy ai/
     library-data.js
     formulas-data.js
     curriculum-data.js
+    exam-data.js
     accounting-engine.js
     accounting-lab.js
     content-service.js
@@ -96,6 +100,8 @@ accountancy ai/
     practice-panel.js
     mock-tests.js
     exam-preparation.js
+    exam-analytics.js
+    revision-planner.js
     tutor.js
     solver.js
     question-scanner.js
@@ -106,6 +112,7 @@ accountancy ai/
     migrations/
       20261205_phase3_ai_tables.sql
       20261206_phase4_complete_platform.sql
+      20261207_phase5_exam_platform.sql
     functions/
       _shared/
         accounting-validator.ts
@@ -120,12 +127,16 @@ accountancy ai/
       ai-question-scanner/
       ai-error-detective/
       ai-practice-evaluator/
+      ai-exam-evaluator/
+      ai-paper-extractor/
   tests/
     phase3.test.mjs
     phase4.test.mjs
+    phase5.test.mjs
   README.md
   GEMINI_SETUP_README.md
   PHASE4_SETUP_GUIDE.md
+  PHASE5_EXAM_GUIDE.md
   SUPABASE_INTEGRATION_GUIDE.md
 ```
 
@@ -171,6 +182,8 @@ supabase functions deploy ai-accounting-solver
 supabase functions deploy ai-question-scanner
 supabase functions deploy ai-error-detective
 supabase functions deploy ai-practice-evaluator
+supabase functions deploy ai-exam-evaluator
+supabase functions deploy ai-paper-extractor
 ```
 
 ### 4. Local Development
@@ -184,7 +197,7 @@ Then open `http://localhost:8080/index.html`.
 ### 5. Automated Offline Tests
 Requires Node.js v22+ (verified on Node v26.14.0):
 ```bash
-node --test tests/phase3.test.mjs tests/phase4.test.mjs
+node --test tests/phase3.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs
 ```
 
 ### 6. Static Frontend Deployment

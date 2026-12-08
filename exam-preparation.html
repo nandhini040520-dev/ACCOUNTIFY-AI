@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Exam Preparation — Accountify AI</title>
-  <meta name="description" content="Database-connected Exam Preparation workspace on Accountify AI with Supabase PYQs, weak topics, mock tests, and exam reminders.">
+  <title>Smart Exam Preparation Centre — Accountify AI</title>
+  <meta name="description" content="Bilingual (English & Tamil) university Accountancy exam preparation centre with unit-wise important questions, syllabus, PYQ PDFs, formulas, mock tests, and AI study assistant.">
   <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
-<body class="auth-pending">
+<body class="auth-pending" data-allow-guest="true">
   <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
     <div class="auth-gate-spinner" aria-hidden="true"></div>
     <span>Verifying student session...</span>
@@ -23,16 +23,22 @@
       <header id="appTopbar" class="app-topbar"></header>
 
       <main class="app-content">
+        <div id="examCenterBanner" class="form-feedback" role="status" aria-live="polite"></div>
+
         <section id="examPrepHero" class="coming-soon-hero fade-in"></section>
 
-        <section class="grid-2 fade-in" style="margin-top:20px; margin-bottom:22px;" aria-label="Live Weak Topics & Exam Readiness">
+        <!-- Real-Data Examination KPI Grid -->
+        <section id="examPrepKpiGrid" class="kpi-grid fade-in" style="margin-top:18px; margin-bottom:20px;" aria-label="Exam Preparation Statistics"></section>
+
+        <!-- Weak Units, Recent Exam Results & Upcoming Configured Exams -->
+        <section class="grid-2 fade-in" style="margin-bottom:22px;" aria-label="Weak Units and Upcoming Exams">
           <div class="card">
             <div class="panel-header">
               <div>
-                <h2 class="panel-title">Priority Weak Topics (Supabase Analytics)</h2>
-                <p class="text-dim" style="font-size:12.5px;">Computed directly from your <code>practice_attempts</code> and <code>test_attempts</code></p>
+                <h2 class="panel-title">Subject Progress, Weak Units &amp; Recommendations</h2>
+                <p class="text-dim" style="font-size:12.5px;">Computed directly from your completed mock tests and practice attempts</p>
               </div>
-              <a href="practice-panel.html" class="btn btn-primary btn-sm">Practice Weak Area</a>
+              <a href="exam-analytics.html" class="btn btn-secondary btn-sm">Full Analytics</a>
             </div>
             <div id="examPrepWeakTopics"></div>
           </div>
@@ -40,24 +46,167 @@
           <div class="card">
             <div class="panel-header">
               <div>
-                <h2 class="panel-title">Important PYQs, Mock Tests &amp; Exam Dates</h2>
-                <p class="text-dim" style="font-size:12.5px;">Live questions, timed tests &amp; your saved exam reminders</p>
+                <h2 class="panel-title">Upcoming Configured Exams &amp; Recent Results</h2>
+                <p class="text-dim" style="font-size:12.5px;">Shows scheduled exam dates when configured &amp; your recent scored attempts</p>
               </div>
-              <a href="mock-tests.html" class="btn btn-secondary btn-sm">All Mock Tests</a>
+              <a href="revision-planner.html" class="btn btn-primary btn-sm">Revision Planner</a>
             </div>
             <div id="examPrepResourcesList"></div>
           </div>
         </section>
 
-        <section style="margin-bottom: 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-          <div>
-            <h2 style="font-size:17px; font-weight:700;">13-Subject Semester Revision Matrix</h2>
-            <p class="text-dim" style="font-size:12.5px;">Explore chapter units, open notes/books, or drill examination questions with AI.</p>
+        <!-- Primary Navigation Tabs for Smart Exam Preparation Centre -->
+        <div class="lab-tabs fade-in" id="examCenterTabs" role="tablist" aria-label="Exam Preparation Workspace Modules">
+          <button type="button" class="lab-tab active" data-tab="subjects" role="tab">10-Subject Modules &amp; Syllabus</button>
+          <button type="button" class="lab-tab" data-tab="questions" role="tab">Unit-Wise Important Questions</button>
+          <button type="button" class="lab-tab" data-tab="papers" role="tab">Previous Year Question Bank</button>
+          <button type="button" class="lab-tab" data-tab="assistant" role="tab">AI Study Assistant</button>
+        </div>
+
+        <!-- Tab 1: 10-Subject Modules + Syllabus + Units + Formulas + Solved Examples -->
+        <section id="examTabSubjects" class="fade-in" aria-label="Subject-Wise Exam Preparation">
+          <div class="card" style="margin-bottom:16px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+              <div>
+                <h2 style="font-size:16px; font-weight:700;">Select Examination Subject (English / தமிழ்)</h2>
+                <p class="text-dim" style="font-size:12.5px;">Explore complete syllabus, unit-wise topics, definitions, formulas, solved examples, and revision checklists.</p>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <select id="examSubjectSelector" class="form-control filter-select" aria-label="Select Subject"></select>
+                <a id="launchSubjectMockBtn" href="mock-tests.html" class="btn btn-primary btn-sm">Start Mock Test</a>
+              </div>
+            </div>
           </div>
-          <span id="examPrepSubjectCount" class="badge badge-blue">Supabase Synced</span>
+          <div id="examSubjectChips" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;"></div>
+          <div id="examSubjectDetailWorkspace"></div>
         </section>
 
-        <section id="examPrepTopicsGrid" class="grid-4 fade-in" aria-label="Semester Exam Focus Topics"></section>
+        <!-- Tab 2: Unit-Wise Important Questions (2/5/10/13/16 Marks, Bilingual) -->
+        <section id="examTabQuestions" class="hidden fade-in" aria-label="Unit-Wise Important Questions">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="filter-toolbar" style="margin-bottom:0;">
+              <select id="qFilterSubject" class="form-control filter-select" aria-label="Filter Questions by Subject"></select>
+              <select id="qFilterUnit" class="form-control filter-select" aria-label="Filter Questions by Unit">
+                <option value="all">All Units (1–5+)</option>
+                <option value="1">Unit 1</option>
+                <option value="2">Unit 2</option>
+                <option value="3">Unit 3</option>
+                <option value="4">Unit 4</option>
+                <option value="5">Unit 5</option>
+              </select>
+              <select id="qFilterMarks" class="form-control filter-select" aria-label="Filter by Marks">
+                <option value="all">All Mark Patterns</option>
+                <option value="1">1 Mark (Objective)</option>
+                <option value="2">2 Marks (Brief)</option>
+                <option value="5">5 Marks (Short Answer)</option>
+                <option value="10">10 Marks (Essay / Problem)</option>
+                <option value="13">13 Marks (Analytical)</option>
+                <option value="16">16 Marks (Comprehensive)</option>
+              </select>
+              <select id="qFilterType" class="form-control filter-select" aria-label="Filter by Question Type">
+                <option value="all">All Question Formats</option>
+                <option value="mcq">MCQ</option>
+                <option value="true_false">True / False</option>
+                <option value="fill_blank">Fill in the Blank</option>
+                <option value="short_answer">Short Answer</option>
+                <option value="long_answer">Long Answer</option>
+                <option value="numerical">Numerical Problem</option>
+                <option value="journal_entry">Journal Entry</option>
+                <option value="ledger">Ledger Account</option>
+                <option value="financial_statement">Financial Statement</option>
+              </select>
+              <select id="qFilterDifficulty" class="form-control filter-select" aria-label="Filter by Difficulty">
+                <option value="all">All Difficulty Levels</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+                <option value="university">University Pattern</option>
+              </select>
+            </div>
+          </div>
+          <div id="examQuestionsMeta" style="margin-bottom:10px; font-size:12.5px;" class="text-dim"></div>
+          <div id="examQuestionsList"></div>
+        </section>
+
+        <!-- Tab 3: Previous Year Question Bank (`exam_papers`) -->
+        <section id="examTabPapers" class="hidden fade-in" aria-label="Previous Year Question Bank">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="filter-toolbar" style="margin-bottom:0;">
+              <select id="paperFilterSubject" class="form-control filter-select" aria-label="Filter Papers by Subject"></select>
+              <input id="paperFilterUniversity" type="text" class="form-control" style="max-width:240px;" placeholder="Filter University / College...">
+              <input id="paperFilterYear" type="number" class="form-control" style="max-width:140px;" placeholder="Exam Year (e.g. 2024)">
+              <input id="paperFilterSemester" type="text" class="form-control" style="max-width:180px;" placeholder="Semester...">
+            </div>
+          </div>
+          <div id="examPapersList"></div>
+        </section>
+
+        <!-- Tab 4: Integrated Bilingual AI Study Assistant -->
+        <section id="examTabAssistant" class="hidden fade-in" aria-label="Exam AI Study Assistant">
+          <div class="grid-2" style="align-items:start;">
+            <div class="card">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Syllabus-Aware AI Study Assistant</h2>
+                  <p class="text-dim" style="font-size:12.5px;">Powered by verified Gemini / AI Edge Functions. Practice outputs are clearly labeled as study aids.</p>
+                </div>
+                <span class="badge badge-blue">EN / தமிழ்</span>
+              </div>
+
+              <div class="grid-2" style="gap:10px; margin-bottom:12px;">
+                <div>
+                  <label class="form-label" for="aiAssistSubject">Subject Context</label>
+                  <select id="aiAssistSubject" class="form-control"></select>
+                </div>
+                <div>
+                  <label class="form-label" for="aiAssistUnit">Active Unit / Topic</label>
+                  <select id="aiAssistUnit" class="form-control"></select>
+                </div>
+              </div>
+
+              <div style="margin-bottom:12px;">
+                <label class="form-label">One-Click Exam Study Prompts</label>
+                <div id="aiAssistQuickPrompts" style="display:flex; flex-wrap:wrap; gap:8px;">
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="simple">Explain in simple words</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="tamil">Explain in Tamil (தமிழ் விளக்கம்)</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="summary">Summarize this unit</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="questions">Generate practice questions</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="revision">Generate revision notes</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="formulas">Explain key formulas</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="essay">Write 10M / 16M structured answer</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-prompt-type="mistakes">Common exam mistakes</button>
+                </div>
+              </div>
+
+              <form id="aiAssistForm">
+                <div class="form-group">
+                  <label class="form-label" for="aiAssistInput">Your Exam Question or Topic</label>
+                  <textarea id="aiAssistInput" class="form-control" rows="4" placeholder="Ask a concept question, request a 5/10/16 mark model layout, or get a Tamil explanation..." required></textarea>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                  <select id="aiAssistLang" class="form-control" style="max-width:160px;" aria-label="Response Language">
+                    <option value="en">English Explanation</option>
+                    <option value="ta">தமிழ் (Tamil + Terms)</option>
+                  </select>
+                  <button type="submit" id="aiAssistSubmitBtn" class="btn btn-primary">Ask AI Study Assistant</button>
+                </div>
+              </form>
+              <div id="aiAssistFeedback" class="form-feedback" role="status" aria-live="polite" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="card">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">AI Study Response</h2>
+                  <p class="text-dim" style="font-size:12.5px;">Structured notes, formulas &amp; accounting schedules</p>
+                </div>
+              </div>
+              <div id="aiAssistOutput">
+                <p class="text-muted" style="font-size:13.5px;">Select a subject and click any quick prompt or ask your own syllabus question to receive bilingual structured guidance.</p>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -65,6 +214,7 @@
   <script src="js/data.js"></script>
   <script src="js/library-data.js"></script>
   <script src="js/curriculum-data.js"></script>
+  <script src="js/exam-data.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/main.js"></script>
   <script type="module" src="js/auth-guard.js"></script>

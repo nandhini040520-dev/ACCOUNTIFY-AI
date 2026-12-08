@@ -176,6 +176,8 @@ window.AccountifyUI = (function () {
     { key: 'question-scanner', i18n: 'nav.scanner', label: 'Question Scanner', href: 'question-scanner.html', icon: 'scan' },
     { key: 'error-detective', i18n: 'nav.detective', label: 'Error Detective', href: 'error-detective.html', icon: 'shield-check' },
     { key: 'exam-preparation', i18n: 'nav.exams', label: 'Exam Preparation', href: 'exam-preparation.html', icon: 'award' },
+    { key: 'exam-analytics', i18n: 'nav.exam_analytics', label: 'Exam Analytics', href: 'exam-analytics.html', icon: 'bar-chart' },
+    { key: 'revision-planner', i18n: 'nav.revision_planner', label: 'Revision Planner', href: 'revision-planner.html', icon: 'clock' },
     { key: 'pricing', i18n: 'nav.pricing', label: 'Free & Premium', href: 'pricing.html', icon: 'crown' },
     { key: 'profile', i18n: 'nav.profile', label: 'My Profile', href: 'profile.html', icon: 'user' },
     { key: 'admin', i18n: 'nav.admin', label: 'Admin CMS', href: 'admin.html', icon: 'shield', adminOnly: true }

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Examination Performance Analytics — Accountify AI</title>
+  <meta name="description" content="Real Supabase examination performance analytics, subject & unit marks, accuracy rates, time efficiency, score trends, and revision recommendations.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="auth-pending" data-allow-guest="true">
+  <div id="authGateOverlay" class="auth-gate-overlay" role="status" aria-live="polite">
+    <div class="auth-gate-spinner" aria-hidden="true"></div>
+    <span>Loading examination analytics...</span>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <aside id="appSidebar" class="app-sidebar" aria-label="Primary Sidebar"></aside>
+
+    <div class="app-main">
+      <header id="appTopbar" class="app-topbar"></header>
+
+      <main class="app-content">
+        <div id="analyticsStatusBanner" class="form-feedback" role="status" aria-live="polite"></div>
+
+        <section id="analyticsKpiGrid" class="kpi-grid fade-in" style="margin-bottom:20px;" aria-label="Examination KPI Summary"></section>
+
+        <section class="grid-2 fade-in" style="margin-bottom:20px;">
+          <article class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Subject-Wise Marks Distribution</h2>
+                <p class="text-dim" style="font-size:12.5px;">Real average percentage across submitted exams</p>
+              </div>
+              <a href="mock-tests.html" class="btn btn-primary btn-sm">Take Mock Exam</a>
+            </div>
+            <div id="analyticsSubjectChart"></div>
+          </article>
+
+          <article class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Recent Examination Trend</h2>
+                <p class="text-dim" style="font-size:12.5px;">Chronological score progression across attempts</p>
+              </div>
+              <a href="exam-preparation.html" class="btn btn-secondary btn-sm">Exam Centre</a>
+            </div>
+            <div id="analyticsTrendChart"></div>
+          </article>
+        </section>
+
+        <section class="grid-2 fade-in" style="margin-bottom:20px;">
+          <article class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Strong vs Weak Units Breakdown</h2>
+                <p class="text-dim" style="font-size:12.5px;">Computed strictly from <code>mock_test_answers</code> unit performance</p>
+              </div>
+            </div>
+            <div id="analyticsUnitBreakdown"></div>
+          </article>
+
+          <article class="card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Data-Backed Revision Recommendations</h2>
+                <p class="text-dim" style="font-size:12.5px;">Prioritized study guidance derived from your recorded scores</p>
+              </div>
+              <a href="revision-planner.html" class="btn btn-primary btn-sm">Open Revision Planner</a>
+            </div>
+            <div id="analyticsRecommendations"></div>
+          </article>
+        </section>
+
+        <section class="card fade-in" aria-label="Full Attempt History Table">
+          <div class="panel-header">
+            <h2 class="panel-title">Recorded Examination Attempts</h2>
+          </div>
+          <div id="analyticsHistoryTable"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/exam-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="js/auth-guard.js"></script>
+  <script type="module" src="js/exam-analytics.js"></script>
+</body>
+</html>
