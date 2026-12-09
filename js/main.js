@@ -533,6 +533,45 @@ window.AccountifyUI = (function () {
     `;
   }
 
+  const PAGE_BG_THEMES = {
+    'index.html': 'cap-books',
+    'subjects.html': 'cap-books',
+    'books.html': 'cap-books',
+    'register.html': 'cap-books',
+    'dashboard.html': 'growth-laptop',
+    'videos.html': 'growth-laptop',
+    'pricing.html': 'growth-laptop',
+    'tutor.html': 'ai-tutor',
+    'coming-soon.html': 'ai-tutor',
+    'mock-tests.html': 'mock-test',
+    'exam-preparation.html': 'mock-test',
+    'exam-analytics.html': 'result-trophy',
+    'practice-panel.html': 'result-trophy',
+    'revision-planner.html': 'revision-plan',
+    'notes.html': 'revision-plan',
+    'accounting-lab.html': 'calculator-charts',
+    'formulas.html': 'calculator-charts',
+    'solver.html': 'calculator-charts',
+    'login.html': 'commerce-globe',
+    'admin-login.html': 'commerce-globe',
+    'admin.html': 'commerce-globe',
+    'profile.html': 'certificate',
+    'forgot-password.html': 'certificate',
+    'reset-password.html': 'certificate',
+    'question-scanner.html': 'lightbulb-books',
+    'error-detective.html': 'lightbulb-books'
+  };
+
+  function initPageBackdropTheme() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const rawPath = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+    const pageName = (rawPath.split('/').pop() || 'index.html').toLowerCase() || 'index.html';
+    const theme = PAGE_BG_THEMES[pageName] || 'cap-books';
+    document.body.setAttribute('data-bg-theme', theme);
+  }
+
+  initPageBackdropTheme();
+
   return {
     getIcon,
     escapeHtml,

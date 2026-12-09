@@ -952,6 +952,17 @@ test('8. Admin Panel Login Flow (admin-login.html), Admin API Authorization & 24
     Array.isArray(vercelJson.rewrites) &&
       vercelJson.rewrites.some((r) => r.source === '/api/(.*)' && String(r.destination).includes('/api/index.mjs'))
   );
+
+  // Verify all 10 images from D:\accountancy ai\images\ exist and are wired into css/style.css backgrounds
+  const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const imageFiles = fs.readdirSync(path.join(ROOT, 'images')).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
+  assert.equal(imageFiles.length, 10, 'Expected all 10 images in images/ folder');
+  for (const imgName of imageFiles) {
+    assert.ok(
+      styleCss.includes(encodeURI(imgName).replace(/,/g, '%2C')),
+      `css/style.css must reference background image ${imgName}`
+    );
+  }
   const { default: vercelApp } = await import('../api/index.mjs');
   const vercelLive = await dispatchApp(vercelApp, { url: '/api/index.mjs?__path=/api/live&probe=1' });
   assert.equal(vercelLive.status, 200);

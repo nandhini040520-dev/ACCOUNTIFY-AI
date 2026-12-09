@@ -68,7 +68,7 @@ export function buildServerAiModules() {
       staticFilesCopied += 1;
     }
   }
-  for (const dirName of ['css', 'js', 'assets']) {
+  for (const dirName of ['css', 'js', 'assets', 'images']) {
     const srcDir = path.join(ROOT, dirName);
     if (fs.existsSync(srcDir)) {
       fs.cpSync(srcDir, path.join(PUBLIC_OUT, dirName), { recursive: true });
