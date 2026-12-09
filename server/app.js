@@ -25,6 +25,7 @@ import { createAdminRouter } from './routes/admin.js';
 const require = createRequire(import.meta.url);
 
 const BLOCKED_STATIC_PREFIXES = [
+  '/__blocked',
   '/server',
   '/supabase',
   '/tests',

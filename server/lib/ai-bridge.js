@@ -2,37 +2,95 @@
  * Accountify AI — Server-Side AI Handler Bridge
  * Adapts shared Edge Function AI handlers (`ai-tutor`, `ai-accounting-solver`, `ai-question-scanner`,
  * `ai-error-detective`, `ai-practice-evaluator`, `ai-exam-evaluator`, `ai-paper-extractor`)
- * to run securely inside the Node.js Express backend using `process.env.GEMINI_API_KEY`.
+ * to run securely inside Node.js Express (both local Node and Vercel Serverless) using `process.env.GEMINI_API_KEY`.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getServerConfig } from '../config/env.js';
-import { createSupabaseUsageStore } from '../../supabase/functions/_shared/rate-limit.ts';
-import { callGeminiJson } from '../../supabase/functions/_shared/gemini.ts';
-import { callConfiguredAiJson } from '../../supabase/functions/_shared/ai-provider.ts';
 
-import { createAiTutorHandler } from '../../supabase/functions/ai-tutor/handler.ts';
-import { createSolverHandler } from '../../supabase/functions/ai-accounting-solver/handler.ts';
-import { createScannerHandler } from '../../supabase/functions/ai-question-scanner/handler.ts';
-import { createErrorDetectiveHandler } from '../../supabase/functions/ai-error-detective/handler.ts';
-import { createPracticeEvaluatorHandler } from '../../supabase/functions/ai-practice-evaluator/handler.ts';
-import { createExamEvaluatorHandler } from '../../supabase/functions/ai-exam-evaluator/handler.ts';
-import { createPaperExtractorHandler } from '../../supabase/functions/ai-paper-extractor/handler.ts';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SERVER_DIR = path.resolve(__dirname, '..');
+const GENERATED_DIR = path.join(SERVER_DIR, 'generated-ai');
+const FUNCTIONS_DIR = path.resolve(SERVER_DIR, '..', 'supabase', 'functions');
+
+let modulesPromise = null;
+
+async function importAiSubmodule(relBase) {
+  const compiledPath = path.join(GENERATED_DIR, `${relBase}.mjs`);
+  if (fs.existsSync(compiledPath)) {
+    return import(pathToFileURL(compiledPath).href);
+  }
+  const tsPath = path.join(FUNCTIONS_DIR, `${relBase}.ts`);
+  return import(pathToFileURL(tsPath).href);
+}
+
+async function loadAiModules() {
+  if (!modulesPromise) {
+    modulesPromise = (async () => {
+      const [
+        rateLimitMod,
+        geminiMod,
+        providerMod,
+        tutorMod,
+        solverMod,
+        scannerMod,
+        detectiveMod,
+        practiceMod,
+        examMod,
+        paperMod
+      ] = await Promise.all([
+        importAiSubmodule('_shared/rate-limit'),
+        importAiSubmodule('_shared/gemini'),
+        importAiSubmodule('_shared/ai-provider'),
+        importAiSubmodule('ai-tutor/handler'),
+        importAiSubmodule('ai-accounting-solver/handler'),
+        importAiSubmodule('ai-question-scanner/handler'),
+        importAiSubmodule('ai-error-detective/handler'),
+        importAiSubmodule('ai-practice-evaluator/handler'),
+        importAiSubmodule('ai-exam-evaluator/handler'),
+        importAiSubmodule('ai-paper-extractor/handler')
+      ]);
+
+      return {
+        createSupabaseUsageStore: rateLimitMod.createSupabaseUsageStore,
+        callGeminiJson: geminiMod.callGeminiJson,
+        callConfiguredAiJson: providerMod.callConfiguredAiJson,
+        createAiTutorHandler: tutorMod.createAiTutorHandler,
+        createSolverHandler: solverMod.createSolverHandler,
+        createScannerHandler: scannerMod.createScannerHandler,
+        createErrorDetectiveHandler: detectiveMod.createErrorDetectiveHandler,
+        createPracticeEvaluatorHandler: practiceMod.createPracticeEvaluatorHandler,
+        createExamEvaluatorHandler: examMod.createExamEvaluatorHandler,
+        createPaperExtractorHandler: paperMod.createPaperExtractorHandler
+      };
+    })().catch((err) => {
+      modulesPromise = null;
+      throw err;
+    });
+  }
+  return modulesPromise;
+}
 
 function buildServerAiCaller(customCaller) {
   if (customCaller) return customCaller;
 
   return {
-    callGeminiJson: (options) => {
+    callGeminiJson: async (options) => {
       const cfg = getServerConfig();
-      return callGeminiJson({
+      const mods = await loadAiModules();
+      return mods.callGeminiJson({
         ...options,
         apiKeyOverride: options.apiKeyOverride ?? cfg.geminiApiKey,
         modelOverride: options.modelOverride ?? cfg.geminiModel
       });
     },
-    callConfiguredAiJson: (options) => {
+    callConfiguredAiJson: async (options) => {
       const cfg = getServerConfig();
-      return callConfiguredAiJson({
+      const mods = await loadAiModules();
+      return mods.callConfiguredAiJson({
         ...options,
         providerOverride: options.providerOverride ?? cfg.aiProvider,
         apiKeyOverride: options.apiKeyOverride ?? cfg.geminiApiKey,
@@ -49,9 +107,8 @@ function buildServerAiCaller(customCaller) {
 
 export function createAiRouteHandlers(deps = {}) {
   const aiCaller = buildServerAiCaller(deps.aiCaller);
-  const storeFactory = deps.createSupabaseUsageStore || createSupabaseUsageStore;
 
-  const makeExpressAdapter = (factory) => {
+  const makeExpressAdapter = (factoryKey) => {
     return async (req, res) => {
       if (!req.auth || !req.auth.user) {
         return res.status(401).json({
@@ -59,6 +116,10 @@ export function createAiRouteHandlers(deps = {}) {
           error: { code: 'UNAUTHORIZED', message: 'Authentication required.' }
         });
       }
+
+      const mods = await loadAiModules();
+      const storeFactory = deps.createSupabaseUsageStore || mods.createSupabaseUsageStore;
+      const factory = mods[factoryKey];
 
       const handler = factory({
         authenticateRequest: async () => ({
@@ -95,12 +156,12 @@ export function createAiRouteHandlers(deps = {}) {
   };
 
   return {
-    tutor: makeExpressAdapter(createAiTutorHandler),
-    solver: makeExpressAdapter(createSolverHandler),
-    scanner: makeExpressAdapter(createScannerHandler),
-    detective: makeExpressAdapter(createErrorDetectiveHandler),
-    practiceEvaluator: makeExpressAdapter(createPracticeEvaluatorHandler),
-    examEvaluator: makeExpressAdapter(createExamEvaluatorHandler),
-    paperExtractor: makeExpressAdapter(createPaperExtractorHandler)
+    tutor: makeExpressAdapter('createAiTutorHandler'),
+    solver: makeExpressAdapter('createSolverHandler'),
+    scanner: makeExpressAdapter('createScannerHandler'),
+    detective: makeExpressAdapter('createErrorDetectiveHandler'),
+    practiceEvaluator: makeExpressAdapter('createPracticeEvaluatorHandler'),
+    examEvaluator: makeExpressAdapter('createExamEvaluatorHandler'),
+    paperExtractor: makeExpressAdapter('createPaperExtractorHandler')
   };
 }

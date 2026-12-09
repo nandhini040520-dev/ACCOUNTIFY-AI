@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
+    "build": "node server/scripts/build-vercel.js",
+    "vercel-build": "npm run build",
     "setup:admin": "node server/scripts/setup-admin.js",
     "check:env": "node server/scripts/check-env.js",
     "check:env:strict": "node server/scripts/check-env.js --strict",
