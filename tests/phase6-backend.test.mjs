@@ -947,9 +947,12 @@ test('8. Admin Panel Login Flow (admin-login.html), Admin API Authorization & 24
   }
 
   const vercelJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
-  assert.ok(Array.isArray(vercelJson.rewrites) && vercelJson.rewrites.some((r) => r.source === '/api/(.*)' && r.destination === '/api/index.mjs'));
+  assert.ok(
+    Array.isArray(vercelJson.routes) &&
+      vercelJson.routes.some((r) => r.src === '^/api/(.*)' && String(r.dest).includes('/api/index.mjs'))
+  );
   const { default: vercelApp } = await import('../api/index.mjs');
-  const vercelLive = await dispatchApp(vercelApp, { url: '/api/live' });
+  const vercelLive = await dispatchApp(vercelApp, { url: '/api/index.mjs?__path=/api/live&probe=1' });
   assert.equal(vercelLive.status, 200);
   assert.equal((await vercelLive.json()).ok, true);
 
