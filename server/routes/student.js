@@ -146,6 +146,60 @@ export function createLearningRouter(authMiddleware) {
     });
   }));
 
+  router.get('/curriculum-catalog', asyncHandler(async (req, res) => {
+    const db = req.auth.supabaseUser;
+    const universityId = String(req.query.universityId || '').trim();
+    const courseId = String(req.query.courseId || '').trim();
+    const semesterId = String(req.query.semesterId || '').trim();
+    const regulationId = String(req.query.regulationId || '').trim();
+    const subjectId = String(req.query.subjectId || '').trim();
+
+    let curQ = db.from('university_curriculum').select('*').order('subject_code', { ascending: true });
+    let pqQ = db.from('practice_questions').select('*').order('created_at', { ascending: false });
+
+    if (universityId) {
+      curQ = curQ.eq('university_id', universityId);
+      pqQ = pqQ.eq('university_id', universityId);
+    }
+    if (courseId) {
+      curQ = curQ.eq('course_id', courseId);
+      pqQ = pqQ.eq('course_id', courseId);
+    }
+    if (semesterId) {
+      curQ = curQ.eq('semester_id', semesterId);
+      pqQ = pqQ.eq('semester_id', semesterId);
+    }
+    if (regulationId) {
+      curQ = curQ.eq('regulation_id', regulationId);
+      pqQ = pqQ.eq('regulation_id', regulationId);
+    }
+    if (subjectId) {
+      curQ = curQ.eq('subject_id', subjectId);
+      pqQ = pqQ.eq('subject_id', subjectId);
+    }
+
+    const [uni, crs, sem, reg, cur, pq, sol] = await Promise.all([
+      db.from('universities').select('*').order('name', { ascending: true }),
+      db.from('courses').select('*').order('name', { ascending: true }),
+      db.from('academic_semesters').select('*').order('semester_number', { ascending: true }),
+      db.from('academic_regulations').select('*').order('regulation_year', { ascending: false }),
+      curQ,
+      pqQ,
+      db.from('question_solutions').select('*').order('created_at', { ascending: false })
+    ]);
+
+    res.status(200).json({
+      ok: true,
+      universities: uni.data || [],
+      courses: crs.data || [],
+      semesters: sem.data || [],
+      regulations: reg.data || [],
+      curriculum: cur.data || [],
+      practiceQuestions: pq.data || [],
+      questionSolutions: sol.data || []
+    });
+  }));
+
   return router;
 }
 

@@ -60,6 +60,13 @@ import {
   adminSavePatternMockTest,
   adminFetchAllMockTestAttempts,
   adminSeedExamBankToSupabase,
+  fetchCurriculumCatalog,
+  fetchExpandedPracticeBank,
+  adminSaveUniversity,
+  adminSaveCourse,
+  adminSaveRegulation,
+  adminSaveCurriculumEntry,
+  adminSavePracticeQuestion,
   subscribeToRealtimeChanges
 } from './content-service.js';
 import { invokeAiEdgeFunction } from './ai-service.js';
@@ -85,6 +92,7 @@ function initAdminCms() {
     { key: 'formulas', label: 'Formulas' },
     { key: 'tests', label: 'Mock Tests' },
     { key: 'exams', label: 'Exam Management' },
+    { key: 'curriculum', label: 'Universities & Curriculum' },
     { key: 'subjects', label: 'Subjects & Chapters' }
   ];
 
@@ -105,6 +113,8 @@ function initAdminCms() {
   let examQuestions = [];
   let examPapers = [];
   let studentExamAttempts = [];
+  let curriculumCatalog = { universities: [], courses: [], semesters: [], regulations: [], curriculum: [] };
+  let expandedPracticeQuestions = [];
   let realtimeCleanup = null;
   let analytics = {
     stats: {},
@@ -1838,6 +1848,266 @@ function initAdminCms() {
     });
   }
 
+  function renderCurriculumAdmin() {
+    const resolved = window.AccountifyAcademicCatalog
+      ? window.AccountifyAcademicCatalog.resolveCatalog(curriculumCatalog)
+      : curriculumCatalog;
+
+    const uniOptions = (resolved.universities || [])
+      .map((u) => `<option value="${ui.escapeHtml(u.id)}">${ui.escapeHtml(u.name)}</option>`)
+      .join('');
+    const crsOptions = (resolved.courses || [])
+      .map((c) => `<option value="${ui.escapeHtml(c.id)}">${ui.escapeHtml(c.name)}</option>`)
+      .join('');
+    const semOptions = (resolved.semesters || [])
+      .map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.label)} (${ui.escapeHtml(s.course_id)})</option>`)
+      .join('');
+    const regOptions = (resolved.regulations || [])
+      .map((r) => `<option value="${ui.escapeHtml(r.id)}">${ui.escapeHtml(r.title || r.regulation_year)}</option>`)
+      .join('');
+
+    container.innerHTML = `
+      <div class="grid-2" style="margin-bottom:20px; align-items:start;">
+        <div class="card">
+          <div class="panel-header"><h2 class="panel-title">Add University &amp; Course</h2></div>
+          <form id="adminUniForm" style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+            <input name="name" class="form-control" placeholder="University Name (e.g. Bharathidasan University)" required>
+            <div class="grid-2" style="gap:10px;">
+              <input name="short_name" class="form-control" placeholder="Short Name (e.g. BDU)">
+              <input name="location" class="form-control" placeholder="City / State">
+            </div>
+            <input name="official_website" class="form-control" type="url" placeholder="Official University Portal URL (https://...)">
+            <button type="submit" class="btn btn-primary btn-sm">Save University</button>
+          </form>
+
+          <form id="adminCourseForm" style="display:flex; flex-direction:column; gap:10px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+            <h3 style="font-size:14.5px; font-weight:700;">Add Course (Auto-Creates Valid Semesters)</h3>
+            <select name="university_id" class="form-control">${uniOptions}</select>
+            <div class="grid-2" style="gap:10px;">
+              <input name="name" class="form-control" placeholder="Course Name (e.g. B.Com CA)" required>
+              <input name="code" class="form-control" placeholder="Code (e.g. B.Com)">
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <select name="degree_level" class="form-control"><option value="UG">UG</option><option value="PG">PG</option><option value="Diploma">Diploma</option><option value="Professional">Professional</option></select>
+              <input name="total_semesters" type="number" min="1" max="12" value="6" class="form-control" placeholder="Total Semesters">
+            </div>
+            <input name="source_url" class="form-control" type="url" placeholder="Official Course / Handbook URL">
+            <button type="submit" class="btn btn-secondary btn-sm">Add Course &amp; Semesters</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="panel-header"><h2 class="panel-title">Add Regulation &amp; University Syllabus Mapping</h2></div>
+          <form id="adminRegForm" style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+            <select name="university_id" class="form-control">${uniOptions}</select>
+            <div class="grid-2" style="gap:10px;">
+              <input name="regulation_year" class="form-control" placeholder="Regulation Year (e.g. 2024)" required>
+              <input name="title" class="form-control" placeholder="Title (e.g. 2024 CBCS Regulation)">
+            </div>
+            <input name="source_url" class="form-control" type="url" placeholder="Official Regulation Notification URL">
+            <label style="font-size:12.5px;"><input type="checkbox" name="is_verified" checked> Mark as verified official regulation</label>
+            <button type="submit" class="btn btn-primary btn-sm">Save Regulation</button>
+          </form>
+
+          <form id="adminCurriculumMapForm" style="display:flex; flex-direction:column; gap:10px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+            <h3 style="font-size:14.5px; font-weight:700;">Map Subject to University + Course + Semester + Regulation</h3>
+            <select name="university_id" class="form-control">${uniOptions}</select>
+            <div class="grid-2" style="gap:10px;">
+              <select name="course_id" class="form-control">${crsOptions}</select>
+              <select name="semester_id" class="form-control">${semOptions}</select>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <select name="regulation_id" class="form-control"><option value="">Any / Optional Regulation</option>${regOptions}</select>
+              <select name="subject_id" class="form-control">${subjectOptionsHtml()}</select>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <input name="subject_code" class="form-control" placeholder="Verified Subject Code (optional)">
+              <select name="verification_status" class="form-control"><option value="verified">Verified</option><option value="pending_review">Pending Review</option></select>
+            </div>
+            <input name="source_url" class="form-control" type="url" placeholder="Official Syllabus PDF / Portal URL">
+            <textarea name="syllabus_summary_en" rows="2" class="form-control" placeholder="Verified syllabus summary (English)"></textarea>
+            <button type="submit" class="btn btn-secondary btn-sm">Publish Curriculum Mapping</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px; align-items:start;">
+        <div class="card">
+          <div class="panel-header"><h2 class="panel-title">Add Practice Bank Question &amp; Solution (1–16M)</h2></div>
+          <form id="adminPracticeBankForm" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="grid-2" style="gap:10px;">
+              <select name="subject_id" class="form-control">${subjectOptionsHtml()}</select>
+              <input name="unit_label" class="form-control" placeholder="Unit (e.g. Unit 1)" value="Unit 1">
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <select name="question_type" class="form-control">
+                <option value="mcq">MCQ</option>
+                <option value="short_answer">Short Answer</option>
+                <option value="long_answer">Long Answer</option>
+                <option value="numerical" selected>Numerical Problem</option>
+                <option value="case_study">Case Study</option>
+              </select>
+              <select name="max_marks" class="form-control">
+                <option value="1">1 Mark</option><option value="2">2 Marks</option><option value="5">5 Marks</option>
+                <option value="8">8 Marks</option><option value="10" selected>10 Marks</option>
+                <option value="13">13 Marks</option><option value="16">16 Marks</option>
+              </select>
+            </div>
+            <textarea name="question_en" rows="3" class="form-control" placeholder="Question text (English)" required></textarea>
+            <textarea name="question_ta" rows="2" class="form-control" placeholder="Question text (Tamil - optional)"></textarea>
+            <input name="correct_answer" class="form-control" placeholder="Final / Key Answer (optional)">
+            <textarea name="expected_solution_en" rows="2" class="form-control" placeholder="Step-by-step verified solution"></textarea>
+            <input name="source_url" class="form-control" type="url" placeholder="Source Reference URL (optional)">
+            <button type="submit" class="btn btn-primary btn-sm">Save Practice Question &amp; Solution</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="panel-header"><h2 class="panel-title">Add Verified Model / Previous-Year Paper Link</h2></div>
+          <form id="adminPaperLinkForm" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="grid-2" style="gap:10px;">
+              <select name="subject_id" class="form-control">${subjectOptionsHtml()}</select>
+              <select name="paper_category" class="form-control">
+                <option value="official_pyq">Official Previous-Year Paper</option>
+                <option value="official_model">Official Model Question Paper</option>
+                <option value="ai_generated_practice">Accountify AI Practice Paper</option>
+              </select>
+            </div>
+            <input name="title" class="form-control" placeholder="Paper Title (e.g. Nov 2024 University Exam Paper)" required>
+            <div class="grid-2" style="gap:10px;">
+              <input name="university" class="form-control" placeholder="University Name">
+              <input name="degree" class="form-control" placeholder="Course (e.g. B.Com)">
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <input name="semester" class="form-control" placeholder="Semester">
+              <input name="regulation_year" class="form-control" placeholder="Regulation Year">
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <input name="exam_year" type="number" class="form-control" placeholder="Exam Year (e.g. 2024)">
+              <input name="max_marks" type="number" class="form-control" value="75" placeholder="Max Marks">
+            </div>
+            <input name="source_url" class="form-control" type="url" placeholder="Original Official PDF / Portal URL">
+            <label style="font-size:12.5px;"><input type="checkbox" name="download_permitted" checked> Legal download permitted</label>
+            <button type="submit" class="btn btn-secondary btn-sm">Publish Question Paper Entry</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-header"><h2 class="panel-title">Active Curriculum Catalog (${(curriculumCatalog.curriculum || []).length} DB Mappings • ${expandedPracticeQuestions.length} Practice Bank Rows)</h2></div>
+        <p class="text-dim" style="font-size:12.5px;">Universities configured: ${(curriculumCatalog.universities || []).length} in Supabase • Courses: ${(curriculumCatalog.courses || []).length} • Regulations: ${(curriculumCatalog.regulations || []).length}</p>
+      </div>
+    `;
+
+    const bind = (id, fn) => {
+      const form = document.getElementById(id);
+      if (!form) return;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await fn(new FormData(form), form);
+          await reloadAllAdminData();
+        } catch (err) {
+          showStatus('error', err.message || 'Operation failed.');
+        }
+      });
+    };
+
+    bind('adminUniForm', async (fd) => {
+      await adminSaveUniversity(authContext, {
+        name: fd.get('name'),
+        short_name: fd.get('short_name'),
+        location: fd.get('location'),
+        official_website: fd.get('official_website')
+      });
+      showStatus('success', 'University saved.');
+    });
+
+    bind('adminCourseForm', async (fd) => {
+      await adminSaveCourse(authContext, {
+        university_id: fd.get('university_id'),
+        name: fd.get('name'),
+        code: fd.get('code'),
+        degree_level: fd.get('degree_level'),
+        total_semesters: Number(fd.get('total_semesters') || 6),
+        source_url: fd.get('source_url')
+      });
+      showStatus('success', 'Course and semesters saved.');
+    });
+
+    bind('adminRegForm', async (fd) => {
+      await adminSaveRegulation(authContext, {
+        university_id: fd.get('university_id'),
+        regulation_year: fd.get('regulation_year'),
+        title: fd.get('title'),
+        source_url: fd.get('source_url'),
+        is_verified: Boolean(fd.get('is_verified'))
+      });
+      showStatus('success', 'Regulation saved.');
+    });
+
+    bind('adminCurriculumMapForm', async (fd) => {
+      await adminSaveCurriculumEntry(authContext, {
+        university_id: fd.get('university_id'),
+        course_id: fd.get('course_id'),
+        semester_id: fd.get('semester_id'),
+        regulation_id: fd.get('regulation_id') || null,
+        subject_id: fd.get('subject_id'),
+        subject_code: fd.get('subject_code'),
+        verification_status: fd.get('verification_status'),
+        source_url: fd.get('source_url'),
+        syllabus_summary_en: fd.get('syllabus_summary_en')
+      });
+      showStatus('success', 'University curriculum mapping published.');
+    });
+
+    bind('adminPracticeBankForm', async (fd) => {
+      await adminSavePracticeQuestion(authContext, {
+        subject_id: fd.get('subject_id'),
+        unit_label: fd.get('unit_label'),
+        question_type: fd.get('question_type'),
+        max_marks: Number(fd.get('max_marks') || 10),
+        question_en: fd.get('question_en'),
+        question_ta: fd.get('question_ta'),
+        correct_answer: fd.get('correct_answer'),
+        expected_solution_en: fd.get('expected_solution_en'),
+        source_url: fd.get('source_url')
+      });
+      showStatus('success', 'Practice question and solution saved.');
+    });
+
+    bind('adminPaperLinkForm', async (fd) => {
+      const cat = String(fd.get('paper_category') || 'official_pyq');
+      const token = authContext && authContext.session && authContext.session.access_token;
+      const res = await fetch('/api/admin/exam-papers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          subject_id: fd.get('subject_id'),
+          paper_category: cat,
+          title: fd.get('title'),
+          university: fd.get('university'),
+          degree: fd.get('degree'),
+          semester: fd.get('semester'),
+          regulation_year: fd.get('regulation_year'),
+          exam_year: fd.get('exam_year') ? Number(fd.get('exam_year')) : null,
+          max_marks: Number(fd.get('max_marks') || 75),
+          source_url: fd.get('source_url'),
+          download_permitted: Boolean(fd.get('download_permitted')),
+          is_verified_paper: cat !== 'ai_generated_practice'
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error((json && json.error && json.error.message) || 'Failed to save question paper entry.');
+      }
+      showStatus('success', 'Question paper entry saved.');
+    });
+  }
+
   function renderSection() {
     if (!container) return;
     if (activeTab === 'overview') renderOverviewAdmin();
@@ -1848,6 +2118,7 @@ function initAdminCms() {
     else if (activeTab === 'formulas') renderFormulasAdmin();
     else if (activeTab === 'tests') renderTestsAdmin();
     else if (activeTab === 'exams') renderExamsAdmin();
+    else if (activeTab === 'curriculum') renderCurriculumAdmin();
     else renderSubjectsAdmin();
 
     wireSharedTableActions();
@@ -1855,7 +2126,7 @@ function initAdminCms() {
 
   async function reloadAllAdminData() {
     if (!authContext || !isAdminUser(authContext)) return;
-    const [subjList, chapList, lessonList, notesRes, formulasRes, videosRes, testsRes, booksRes, filesList, snap, exSubRes, exUnitRes, exSyRes, exQRes, exPaperRes, exAttRows] = await Promise.all([
+    const [subjList, chapList, lessonList, notesRes, formulasRes, videosRes, testsRes, booksRes, filesList, snap, exSubRes, exUnitRes, exSyRes, exQRes, exPaperRes, exAttRows, curCat, expPractice] = await Promise.all([
       fetchSubjectsList(),
       fetchChaptersList(),
       fetchLessonsList(),
@@ -1871,7 +2142,9 @@ function initAdminCms() {
       fetchExamSyllabus(),
       fetchExamQuestions({ includeUnpublished: true }),
       fetchExamPapers(),
-      adminFetchAllMockTestAttempts(authContext).catch(() => [])
+      adminFetchAllMockTestAttempts(authContext).catch(() => []),
+      fetchCurriculumCatalog().catch(() => ({ universities: [], courses: [], semesters: [], regulations: [], curriculum: [] })),
+      fetchExpandedPracticeBank().catch(() => ({ questions: [], solutions: [] }))
     ]);
 
     subjects = subjList || [];
@@ -1890,6 +2163,8 @@ function initAdminCms() {
     examQuestions = exQRes.items || [];
     examPapers = exPaperRes.items || [];
     studentExamAttempts = exAttRows || [];
+    curriculumCatalog = curCat || curriculumCatalog;
+    expandedPracticeQuestions = (expPractice && expPractice.questions) || [];
     renderSection();
   }
 

@@ -31,6 +31,7 @@ import { hasPremiumAccess } from './subscription.js';
     query: '',
     language: 'all',
     subject: 'all',
+    unit: 'all',
     level: 'all',
     category: 'all',
     audience: 'all'
@@ -80,13 +81,23 @@ import { hasPremiumAccess } from './subscription.js';
 
   function populateSubjectFilter() {
     const sel = document.getElementById('videoSubjectFilter');
-    if (!sel) return;
+    if (sel) {
+      const currentVal = filters.subject || sel.value || 'all';
+      sel.innerHTML = `<option value="all">All Subjects</option>${allSubjects
+        .map((subj) => `<option value="${ui.escapeHtml(subj.id)}">${ui.escapeHtml(subj.name)}</option>`)
+        .join('')}`;
+      sel.value = currentVal;
+    }
 
-    const currentVal = filters.subject || sel.value || 'all';
-    sel.innerHTML = `<option value="all">All Subjects</option>${allSubjects
-      .map((subj) => `<option value="${ui.escapeHtml(subj.id)}">${ui.escapeHtml(subj.name)}</option>`)
-      .join('')}`;
-    sel.value = currentVal;
+    const unitSel = document.getElementById('videoUnitFilter');
+    if (unitSel) {
+      const currentUnit = filters.unit || 'all';
+      const units = Array.from(new Set((allVideos || []).map((v) => v.unit_label || v.chapter_name).filter(Boolean))).sort();
+      unitSel.innerHTML = `<option value="all">All Units / Chapters</option>${units
+        .map((u) => `<option value="${ui.escapeHtml(u)}">${ui.escapeHtml(u)}</option>`)
+        .join('')}`;
+      unitSel.value = currentUnit;
+    }
   }
 
   function getFilteredVideos() {
@@ -94,6 +105,7 @@ import { hasPremiumAccess } from './subscription.js';
     return allVideos.filter((v) => {
       if (filters.language !== 'all' && (v.language || 'en') !== filters.language) return false;
       if (filters.subject !== 'all' && v.subject_id !== filters.subject) return false;
+      if (filters.unit !== 'all' && (v.unit_label || v.chapter_name || '') !== filters.unit) return false;
       if (filters.level !== 'all' && (v.level || 'Beginner').toLowerCase() !== filters.level.toLowerCase()) return false;
       if (filters.category !== 'all' && (v.video_category || 'Concept').toLowerCase() !== filters.category.toLowerCase()) return false;
       if (filters.audience !== 'all' && (v.audience || 'all') !== 'all' && v.audience !== filters.audience) return false;
@@ -168,6 +180,8 @@ import { hasPremiumAccess } from './subscription.js';
             <span class="badge badge-blue">${ui.escapeHtml(getSubjectName(current.subject_id))}</span>
             <span class="badge ${current.language === 'ta' ? 'badge-amber' : 'badge-green'}">${current.language === 'ta' ? 'தமிழ் (Tamil)' : 'English'}</span>
             <span class="badge badge-blue">${ui.escapeHtml(current.level || 'Beginner')}</span>
+            ${(current.unit_label || current.chapter_name) ? `<span class="badge">${ui.escapeHtml(current.unit_label || current.chapter_name)}</span>` : ''}
+            ${ytId ? '<span class="badge badge-green">Verified YouTube ID</span>' : ''}
             ${current.video_category ? `<span class="badge badge-green">${ui.escapeHtml(current.video_category)}</span>` : ''}
           </div>
           <h1 style="font-size:20px; font-weight:750;">${ui.escapeHtml(title)}</h1>
@@ -363,6 +377,7 @@ import { hasPremiumAccess } from './subscription.js';
       }
     });
     allVideos = combined;
+    populateSubjectFilter();
 
     const authCtx = window.AccountifyAuthContext;
     if (authCtx && authCtx.user) {
@@ -416,6 +431,7 @@ import { hasPremiumAccess } from './subscription.js';
 
     bindSelect('videoLangFilter', 'language');
     bindSelect('videoSubjectFilter', 'subject');
+    bindSelect('videoUnitFilter', 'unit');
     bindSelect('videoLevelFilter', 'level');
     bindSelect('videoCategoryFilter', 'category');
     bindSelect('videoAudienceFilter', 'audience');

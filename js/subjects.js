@@ -10,6 +10,7 @@ import {
   recordChapterProgress,
   subscribeToRealtimeChanges
 } from './content-service.js';
+import { mountCurriculumSelector } from './curriculum-selector.js';
 
 (function () {
   const ui = window.AccountifyUI;
@@ -22,6 +23,7 @@ import {
   let allSubjects = [];
   let dbChaptersBySubject = {};
   let studiedChaptersMap = {};
+  let curriculumFilter = { selection: { universityId: 'all' }, resolution: null };
   let activeSubject = null;
   let activeChapterKey = '';
   let lastFocusedEl = null;
@@ -130,13 +132,18 @@ import {
 
   function getFilteredSubjects() {
     const q = searchQuery.trim().toLowerCase();
+    const activeSet = (curriculumFilter.resolution && Array.isArray(curriculumFilter.resolution.subjectIds))
+      ? new Set(curriculumFilter.resolution.subjectIds)
+      : null;
+
     return allSubjects.filter((subj) => {
+      if (activeSet && !activeSet.has(subj.id)) return false;
       if (yearFilter !== 'all' && subj.yearGroup !== yearFilter) return false;
       if (levelFilter !== 'all' && (subj.level || 'Intermediate').toLowerCase() !== levelFilter.toLowerCase()) return false;
       if (!q) return true;
       const chapters = getSubjectChapters(subj);
       const chapterText = chapters.map((c) => [c.title, c.title_ta, (c.topics || []).join(' '), c.explanation_en].join(' ')).join(' ');
-      const blob = [subj.name, subj.name_ta, subj.shortDesc, subj.shortDesc_ta, subj.intro_en, subj.yearLabel, subj.level, chapterText]
+      const blob = [subj.name, subj.name_ta, subj.subjectCode || '', subj.shortDesc, subj.shortDesc_ta, subj.intro_en, subj.yearLabel, subj.level, chapterText]
         .join(' ')
         .toLowerCase();
       return blob.includes(q);
@@ -317,12 +324,27 @@ import {
       : '';
 
     const introText = lang === 'ta' && subj.intro_ta ? subj.intro_ta : (subj.intro_en || subj.shortDesc || '');
+    const curriculumRow = (curriculumFilter.resolution && Array.isArray(curriculumFilter.resolution.rows))
+      ? curriculumFilter.resolution.rows.find((r) => r.subject_id === subj.id)
+      : null;
+    const displayCode = (curriculumRow && curriculumRow.subject_code) || subj.subject_code || subj.subjectCode || '';
+    const syllabusSourceUrl = (curriculumRow && curriculumRow.source_url) || subj.source_url || '';
+    const verificationBadge = curriculumRow
+      ? `<span class="badge ${curriculumRow.verification_status === 'verified' ? 'badge-green' : 'badge-amber'}">${curriculumRow.verification_status === 'verified' ? 'Verified University Syllabus' : 'Syllabus Pending Review'}</span>`
+      : '<span class="badge badge-blue">General Curriculum Reference</span>';
 
     if (bodyEl) {
       bodyEl.innerHTML = `
         <div class="drawer-section">
           <h4>${lang === 'ta' ? 'பாட அறிமுகம்' : 'Subject Introduction'}</h4>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+            ${displayCode ? `<span class="badge badge-indigo">Code: ${ui.escapeHtml(displayCode)}</span>` : ''}
+            ${verificationBadge}
+            ${syllabusSourceUrl ? `<a href="${ui.escapeHtml(syllabusSourceUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-blue">Official Syllabus Source ↗</a>` : ''}
+            <a href="exam-preparation.html?subject=${encodeURIComponent(subj.id)}" class="badge badge-amber">Model &amp; PYQ Papers →</a>
+          </div>
           <p style="font-size:13.5px; line-height:1.6;">${ui.escapeHtml(introText)}</p>
+          ${curriculumRow && curriculumRow.syllabus_summary_en ? `<p style="font-size:13px; margin-top:8px; color:var(--text-secondary);"><strong>University Syllabus Summary:</strong> ${ui.escapeHtml(lang === 'ta' && curriculumRow.syllabus_summary_ta ? curriculumRow.syllabus_summary_ta : curriculumRow.syllabus_summary_en)}</p>` : ''}
         </div>
         <div class="drawer-section">
           <h4>${lang === 'ta' ? 'பாடப் பிரிவுகள் & அத்தியாயங்கள்' : 'Unit-Wise Syllabus & Chapters'}</h4>
@@ -550,6 +572,19 @@ import {
     );
     allSubjects = buildMergedSubjects([]);
     bindEvents();
+    mountCurriculumSelector('subjectsCurriculumHost', {
+      title: 'University • Course • Semester • Regulation Library Filter',
+      compact: true,
+      onChange: (next) => {
+        curriculumFilter = next || { selection: { universityId: 'all' }, resolution: null };
+        renderSubjects();
+      }
+    }).then((initial) => {
+      if (initial && initial.selection && initial.selection.universityId !== 'all') {
+        curriculumFilter = initial;
+        renderSubjects();
+      }
+    });
     renderSubjects();
     initDataAndProgress();
   }

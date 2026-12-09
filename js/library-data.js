@@ -971,10 +971,65 @@ window.AccountifyLibraryData = {
       online_read_url: 'https://www.accountingcoach.com/accounting-basics/explanation',
       pdf_url: '',
       storage_path: '',
+      download_permitted: false,
+      academic_year: 'Current Reference',
+      verification_status: 'verified_source',
+      is_premium: false
+    },
+    {
+      id: 'book-gst-cbic-official',
+      subject_id: 'gst',
+      material_kind: 'standard',
+      title: 'CBIC & GST Council — Official Goods and Services Tax (CGST/IGST) Acts, Rules & Circulars',
+      title_ta: 'அதிகாரப்பூர்வ சரக்கு மற்றும் சேவை வரி (GST) சட்டம் & விதிகள் (CBIC)',
+      author: 'Central Board of Indirect Taxes & Customs (Government of India)',
+      publisher_source: 'CBIC Tax Information Portal (Official Government Source)',
+      language: 'en',
+      audience: 'professional',
+      license_type: 'Official Public Government Resource',
+      description_en: 'Authoritative statutory text for CGST Act, IGST Act, Input Tax Credit (ITC) Rules, tax rates, and official GST notifications.',
+      description_ta: 'CGST மற்றும் IGST சட்டங்கள், உள்ளீட்டு வரி வரவு (ITC) விதிகள் மற்றும் அரசு அறிவிப்புகளுக்கான அதிகாரப்பூர்வ தளம்.',
+      online_read_url: 'https://taxinformation.cbic.gov.in/',
+      pdf_url: 'https://www.gst.gov.in/',
+      storage_path: '',
+      download_permitted: true,
+      academic_year: 'AY 2025-26 / Current Law',
+      verification_status: 'verified_source',
+      is_premium: false
+    },
+    {
+      id: 'book-incometax-india-official',
+      subject_id: 'taxation',
+      material_kind: 'pdf',
+      title: 'Income Tax Department of India — Official Tax Tutorials, FAQs & Statutory Charts',
+      title_ta: 'இந்திய வருமான வரித்துறை — அதிகாரப்பூர்வ வழிகாட்டி & வரி விதிகள்',
+      author: 'Income Tax Department, Ministry of Finance (Government of India)',
+      publisher_source: 'Income Tax India (Official Public Portal)',
+      language: 'en',
+      audience: 'professional',
+      license_type: 'Official Government Educational Publication',
+      description_en: 'Official tutorials on Income Tax slabs, TDS, Salary/House Property/Capital Gains taxability, Chapter VI-A deductions, and return filing.',
+      description_ta: 'வருமான வரி அடுக்குகள், சம்பளம், வீட்டுச் சொத்து, மூலதன ஆதாயம் மற்றும் வரி விலக்குகளுக்கான அதிகாரப்பூர்வ வழிகாட்டி.',
+      online_read_url: 'https://www.incometaxindia.gov.in/Pages/tutorials.aspx',
+      pdf_url: 'https://www.incometaxindia.gov.in/Pages/acts/income-tax-act.aspx',
+      storage_path: '',
+      download_permitted: true,
+      academic_year: 'Current Assessment Year',
+      verification_status: 'verified_source',
       is_premium: false
     }
   ]
 };
+
+if (typeof window !== 'undefined' && window.AccountifyLibraryData && Array.isArray(window.AccountifyLibraryData.books)) {
+  window.AccountifyLibraryData.books.forEach(function (b) {
+    if (!b.verification_status) b.verification_status = 'verified_source';
+    if (!b.academic_year) b.academic_year = 'Current Edition';
+    if (typeof b.download_permitted !== 'boolean') {
+      b.download_permitted = Boolean(b.pdf_url || b.storage_path);
+    }
+  });
+}
 
 if (typeof window !== 'undefined' && window.AccountifyData && Array.isArray(window.AccountifyData.subjects)) {
   (function () {

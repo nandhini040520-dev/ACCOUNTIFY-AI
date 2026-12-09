@@ -208,5 +208,217 @@ export function createAdminRouter(authMiddleware) {
     res.status(201).json({ ok: true, bucket, storagePath: data.path, fileRecord: metaRow || null });
   }));
 
+  // Add-Only Curriculum & Resource Management Routes
+  router.post('/universities', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    if (!b.name) {
+      return res.status(400).json({ ok: false, error: { code: 'INVALID_UNIVERSITY', message: 'University name is required.' } });
+    }
+    const slug = String(b.slug || b.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const { data, error } = await db(req)
+      .from('universities')
+      .upsert({
+        slug: slug || `uni-${Date.now()}`,
+        name: String(b.name).trim(),
+        short_name: String(b.short_name || '').trim(),
+        location: String(b.location || '').trim(),
+        official_website: String(b.official_website || '').trim(),
+        is_verified: b.is_verified !== false,
+        verification_status: String(b.verification_status || 'verified_portal'),
+        created_by: req.auth.user.id
+      }, { onConflict: 'slug' })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ ok: false, error: { code: 'UNIVERSITY_SAVE_FAILED', message: error.message } });
+    await logAdmin(req, 'SAVE_UNIVERSITY', 'universities', data.id, `Saved university ${data.name}`);
+    res.status(201).json({ ok: true, university: data });
+  }));
+
+  router.post('/courses', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    if (!b.university_id || !b.name) {
+      return res.status(400).json({ ok: false, error: { code: 'INVALID_COURSE', message: 'university_id and course name are required.' } });
+    }
+    const totalSem = Math.max(1, Math.min(12, Number(b.total_semesters || 6)));
+    const { data, error } = await db(req)
+      .from('courses')
+      .insert({
+        university_id: String(b.university_id),
+        code: String(b.code || '').trim(),
+        name: String(b.name).trim(),
+        degree_level: String(b.degree_level || 'UG'),
+        total_semesters: totalSem,
+        department: String(b.department || 'Commerce').trim(),
+        source_url: String(b.source_url || '').trim(),
+        is_verified: b.is_verified !== false,
+        verification_status: String(b.verification_status || 'verified'),
+        created_by: req.auth.user.id
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ ok: false, error: { code: 'COURSE_SAVE_FAILED', message: error.message } });
+
+    const sems = [];
+    for (let n = 1; n <= totalSem; n += 1) {
+      sems.push({ course_id: data.id, semester_number: n, label: `Semester ${n}`, academic_year_label: `Year ${Math.ceil(n / 2)}` });
+    }
+    await db(req).from('academic_semesters').upsert(sems, { onConflict: 'course_id,semester_number' });
+    await logAdmin(req, 'CREATE_COURSE', 'courses', data.id, `Added course ${data.name}`);
+    res.status(201).json({ ok: true, course: data, semesters: sems });
+  }));
+
+  router.post('/regulations', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    if (!b.university_id || !b.regulation_year) {
+      return res.status(400).json({ ok: false, error: { code: 'INVALID_REGULATION', message: 'university_id and regulation_year are required.' } });
+    }
+    const { data, error } = await db(req)
+      .from('academic_regulations')
+      .insert({
+        university_id: String(b.university_id),
+        course_id: b.course_id || null,
+        regulation_year: String(b.regulation_year).trim(),
+        title: String(b.title || `${b.regulation_year} Regulation`).trim(),
+        source_url: String(b.source_url || '').trim(),
+        is_verified: Boolean(b.is_verified),
+        verification_status: String(b.verification_status || (b.is_verified ? 'verified' : 'pending_review')),
+        created_by: req.auth.user.id
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ ok: false, error: { code: 'REGULATION_SAVE_FAILED', message: error.message } });
+    await logAdmin(req, 'CREATE_REGULATION', 'academic_regulations', data.id, `Added regulation ${data.title}`);
+    res.status(201).json({ ok: true, regulation: data });
+  }));
+
+  router.post('/curriculum', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    if (!b.university_id || !b.course_id || !b.semester_id || !b.subject_id) {
+      return res.status(400).json({
+        ok: false,
+        error: { code: 'INVALID_CURRICULUM', message: 'university_id, course_id, semester_id, and subject_id are required.' }
+      });
+    }
+    const { data, error } = await db(req)
+      .from('university_curriculum')
+      .insert({
+        university_id: String(b.university_id),
+        course_id: String(b.course_id),
+        semester_id: String(b.semester_id),
+        regulation_id: b.regulation_id || null,
+        subject_id: String(b.subject_id),
+        subject_code: String(b.subject_code || '').trim(),
+        credits: Number(b.credits || 4),
+        syllabus_summary_en: String(b.syllabus_summary_en || '').trim(),
+        syllabus_summary_ta: String(b.syllabus_summary_ta || '').trim(),
+        syllabus_bucket: String(b.syllabus_bucket || 'study-materials'),
+        syllabus_storage_path: String(b.syllabus_storage_path || '').trim(),
+        source_url: String(b.source_url || '').trim(),
+        academic_year: String(b.academic_year || '').trim(),
+        verification_status: String(b.verification_status || 'pending_review'),
+        is_published: b.is_published !== false,
+        created_by: req.auth.user.id
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ ok: false, error: { code: 'CURRICULUM_SAVE_FAILED', message: error.message } });
+    await logAdmin(req, 'SAVE_CURRICULUM', 'university_curriculum', data.id, `Published curriculum mapping for ${data.subject_id}`);
+    res.status(201).json({ ok: true, curriculum: data });
+  }));
+
+  router.post('/practice-questions', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    if (!b.subject_id || !b.question_en) {
+      return res.status(400).json({ ok: false, error: { code: 'INVALID_PRACTICE_QUESTION', message: 'subject_id and question_en are required.' } });
+    }
+    const { data, error } = await db(req)
+      .from('practice_questions')
+      .insert({
+        subject_id: String(b.subject_id),
+        chapter_name: String(b.chapter_name || '').trim(),
+        unit_label: String(b.unit_label || '').trim(),
+        title: String(b.title || `${b.max_marks || 10}M Practice Question`).trim(),
+        question_type: String(b.question_type || 'numerical'),
+        question_en: String(b.question_en).trim(),
+        question_ta: String(b.question_ta || '').trim(),
+        max_marks: Math.max(1, Number(b.max_marks || 10)),
+        difficulty: String(b.difficulty || 'intermediate'),
+        university_id: b.university_id || null,
+        course_id: b.course_id || null,
+        semester_id: b.semester_id || null,
+        regulation_id: b.regulation_id || null,
+        options_json: Array.isArray(b.options_json) ? b.options_json : [],
+        correct_answer: String(b.correct_answer || '').trim(),
+        expected_solution_en: String(b.expected_solution_en || '').trim(),
+        expected_solution_ta: String(b.expected_solution_ta || '').trim(),
+        source_url: String(b.source_url || '').trim(),
+        academic_year: String(b.academic_year || '').trim(),
+        verification_status: String(b.verification_status || 'verified'),
+        is_published: b.is_published !== false
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ ok: false, error: { code: 'PRACTICE_QUESTION_SAVE_FAILED', message: error.message } });
+
+    if (b.expected_solution_en || b.correct_answer || b.formula_used) {
+      await db(req).from('question_solutions').insert({
+        practice_question_id: data.id,
+        solution_steps_json: Array.isArray(b.solution_steps_json) ? b.solution_steps_json : [],
+        final_answer: String(b.correct_answer || '').trim(),
+        formula_used: String(b.formula_used || '').trim(),
+        explanation_en: String(b.expected_solution_en || '').trim(),
+        explanation_ta: String(b.expected_solution_ta || '').trim(),
+        source_url: String(b.source_url || '').trim(),
+        verification_status: String(b.verification_status || 'verified'),
+        created_by: req.auth.user.id
+      });
+    }
+
+    await logAdmin(req, 'CREATE_PRACTICE_QUESTION', 'practice_questions', data.id, `Added ${data.max_marks}M practice question`);
+    res.status(201).json({ ok: true, practiceQuestion: data });
+  }));
+
+  router.post('/exam-papers', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    if (!b.subject_id || !b.title) {
+      return res.status(400).json({ ok: false, error: { code: 'INVALID_EXAM_PAPER', message: 'subject_id and title are required.' } });
+    }
+    const allowedCategories = new Set(['official_pyq', 'official_model', 'ai_generated_practice']);
+    const paperCategory = allowedCategories.has(b.paper_category) ? b.paper_category : 'official_pyq';
+    const { data, error } = await db(req)
+      .from('exam_papers')
+      .insert({
+        subject_id: String(b.subject_id),
+        title: String(b.title).trim(),
+        title_ta: String(b.title_ta || '').trim(),
+        university: String(b.university || '').trim(),
+        college: String(b.college || '').trim(),
+        department: String(b.department || 'Commerce').trim(),
+        degree: String(b.degree || 'B.Com').trim(),
+        semester: String(b.semester || '').trim(),
+        regulation_year: String(b.regulation_year || '').trim(),
+        exam_year: b.exam_year ? Number(b.exam_year) : null,
+        max_marks: Math.max(10, Number(b.max_marks || 75)),
+        paper_category: paperCategory,
+        source_url: String(b.source_url || '').trim(),
+        source_reference: String(b.source_reference || '').trim(),
+        download_permitted: b.download_permitted !== false,
+        verification_status: String(b.verification_status || (paperCategory === 'ai_generated_practice' ? 'pending_review' : 'verified')),
+        is_verified_paper: paperCategory !== 'ai_generated_practice' && Boolean(b.is_verified_paper),
+        uploaded_by: req.auth.user.id
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ ok: false, error: { code: 'PAPER_SAVE_FAILED', message: error.message } });
+    await logAdmin(req, 'CREATE_EXAM_PAPER', 'exam_papers', data.id, `Added ${paperCategory}: ${data.title}`);
+    res.status(201).json({ ok: true, paper: data });
+  }));
+
   return router;
 }

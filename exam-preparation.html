@@ -129,13 +129,21 @@
         </section>
 
         <!-- Tab 3: Previous Year Question Bank (`exam_papers`) -->
-        <section id="examTabPapers" class="hidden fade-in" aria-label="Previous Year Question Bank">
+        <section id="examTabPapers" class="hidden fade-in" aria-label="Model and Previous Year Question Bank">
           <div class="card" style="margin-bottom:16px;">
             <div class="filter-toolbar" style="margin-bottom:0;">
               <select id="paperFilterSubject" class="form-control filter-select" aria-label="Filter Papers by Subject"></select>
-              <input id="paperFilterUniversity" type="text" class="form-control" style="max-width:240px;" placeholder="Filter University / College...">
-              <input id="paperFilterYear" type="number" class="form-control" style="max-width:140px;" placeholder="Exam Year (e.g. 2024)">
-              <input id="paperFilterSemester" type="text" class="form-control" style="max-width:180px;" placeholder="Semester...">
+              <select id="paperFilterCategory" class="form-control filter-select" aria-label="Filter by Paper Category">
+                <option value="all">All Paper Types</option>
+                <option value="official_pyq">Official Previous-Year Papers</option>
+                <option value="official_model">Official Model Question Papers</option>
+                <option value="ai_generated_practice">Accountify AI Generated Practice Papers</option>
+              </select>
+              <input id="paperFilterUniversity" type="text" class="form-control" style="max-width:210px;" placeholder="Filter University / College...">
+              <input id="paperFilterCourse" type="text" class="form-control" style="max-width:160px;" placeholder="Course (e.g. B.Com)...">
+              <input id="paperFilterRegulation" type="text" class="form-control" style="max-width:140px;" placeholder="Regulation (e.g. 2023)...">
+              <input id="paperFilterYear" type="number" class="form-control" style="max-width:130px;" placeholder="Exam Year">
+              <input id="paperFilterSemester" type="text" class="form-control" style="max-width:140px;" placeholder="Semester...">
             </div>
           </div>
           <div id="examPapersList"></div>

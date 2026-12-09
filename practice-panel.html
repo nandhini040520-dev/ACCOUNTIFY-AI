@@ -25,6 +25,52 @@
       <main class="app-content">
         <div id="practiceAuthNotice" class="form-feedback" role="status" aria-live="polite"></div>
 
+        <!-- Add-Only Question Bank Filter Bar (1/2/5/8/10/13/16 Marks, MCQ/Short/Long/Numerical/Case Study + University Track) -->
+        <section class="card fade-in" style="margin-bottom:18px;" aria-label="Accounting Practice Question Bank Filter">
+          <div class="panel-header" style="margin-bottom:10px;">
+            <div>
+              <h2 class="panel-title">Accounting Practice Question Bank</h2>
+              <p class="text-dim" style="font-size:12.5px;">Filter questions by University track, Subject, Unit, Marks (1–16M), and Question Type — load into AI Check Answer or view step-by-step solutions.</p>
+            </div>
+            <button type="button" id="togglePracticeBankBtn" class="btn btn-secondary btn-sm">Hide Question Bank</button>
+          </div>
+          <div id="practiceBankDrawer">
+            <div id="practiceCurriculumHost"></div>
+            <div class="filter-toolbar" style="margin-bottom:12px;">
+              <select id="bankFilterUnit" class="form-control filter-select" aria-label="Filter Practice Bank by Unit">
+                <option value="all">All Units</option>
+                <option value="Unit 1">Unit 1</option>
+                <option value="Unit 2">Unit 2</option>
+                <option value="Unit 3">Unit 3</option>
+                <option value="Unit 4">Unit 4</option>
+                <option value="Unit 5">Unit 5</option>
+              </select>
+              <select id="bankFilterMarks" class="form-control filter-select" aria-label="Filter Practice Bank by Marks">
+                <option value="all">All Marks (1–16M)</option>
+                <option value="1">1 Mark</option>
+                <option value="2">2 Marks</option>
+                <option value="5">5 Marks</option>
+                <option value="8">8 Marks</option>
+                <option value="10">10 Marks</option>
+                <option value="13">13 Marks</option>
+                <option value="16">16 Marks</option>
+              </select>
+              <select id="bankFilterType" class="form-control filter-select" aria-label="Filter Practice Bank by Format">
+                <option value="all">All Formats</option>
+                <option value="mcq">MCQs</option>
+                <option value="short_answer">Short Answers</option>
+                <option value="long_answer">Long Answers</option>
+                <option value="numerical">Numerical Problems</option>
+                <option value="case_study">Case Studies</option>
+                <option value="journal_entry">Journal Entries</option>
+                <option value="ledger">Ledger Problems</option>
+              </select>
+              <input type="search" id="bankFilterSearch" class="form-control" style="max-width:240px;" placeholder="Search practice question...">
+            </div>
+            <div id="practiceBankList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:10px; max-height:320px; overflow-y:auto;"></div>
+          </div>
+        </section>
+
         <div class="ai-module-grid fade-in">
           <!-- Left Input Panel -->
           <section class="card" aria-label="Practice Question and Answer Submission">
@@ -58,10 +104,14 @@
                   <div style="display:flex; align-items:center; gap:8px;">
                     <label for="practiceMaxMarksSelect" class="text-dim" style="font-size:12px;">Max Marks:</label>
                     <select id="practiceMaxMarksSelect" class="form-control" style="width:90px; padding:5px 8px; min-height:auto; font-size:12.5px;">
+                      <option value="1">1</option>
                       <option value="2">2</option>
                       <option value="5">5</option>
+                      <option value="8">8</option>
                       <option value="10" selected>10</option>
+                      <option value="13">13</option>
                       <option value="15">15</option>
+                      <option value="16">16</option>
                       <option value="20">20</option>
                     </select>
                   </div>
@@ -137,7 +187,9 @@
   <script src="js/library-data.js"></script>
   <script src="js/formulas-data.js"></script>
   <script src="js/curriculum-data.js"></script>
+  <script src="js/exam-data.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/academic-catalog.js"></script>
   <script src="js/main.js"></script>
   <script src="js/ai-renderer.js"></script>
   <script type="module" src="js/auth-guard.js"></script>

@@ -2108,3 +2108,191 @@ export async function adminSeedExamBankToSupabase(authContext) {
   await adminLogActivity(authContext, 'SEED_EXAM_BANK', 'exam_questions', 'phase5', 'Synced Phase 5 bilingual exam bank to Supabase', counts);
   return { ok: true, counts };
 }
+
+// ============================================================================
+// Add-Only Curriculum Catalog (Universities -> Courses -> Semesters -> Regulations)
+// ============================================================================
+
+export async function fetchCurriculumCatalog() {
+  const empty = {
+    universities: [],
+    courses: [],
+    semesters: [],
+    regulations: [],
+    curriculum: []
+  };
+  if (!isSupabaseConfigured()) return empty;
+
+  const supabase = getSupabaseClient();
+  const [uniRes, crsRes, semRes, regRes, curRes] = await Promise.all([
+    supabase.from('universities').select('*').order('name', { ascending: true }),
+    supabase.from('courses').select('*').order('name', { ascending: true }),
+    supabase.from('academic_semesters').select('*').order('semester_number', { ascending: true }),
+    supabase.from('academic_regulations').select('*').order('regulation_year', { ascending: false }),
+    supabase.from('university_curriculum').select('*').order('subject_code', { ascending: true })
+  ]);
+
+  return {
+    universities: (uniRes && !uniRes.error && uniRes.data) ? uniRes.data : [],
+    courses: (crsRes && !crsRes.error && crsRes.data) ? crsRes.data : [],
+    semesters: (semRes && !semRes.error && semRes.data) ? semRes.data : [],
+    regulations: (regRes && !regRes.error && regRes.data) ? regRes.data : [],
+    curriculum: (curRes && !curRes.error && curRes.data) ? curRes.data : []
+  };
+}
+
+export async function fetchExpandedPracticeBank() {
+  if (!isSupabaseConfigured()) return { questions: [], solutions: [] };
+  const supabase = getSupabaseClient();
+  const [qRes, solRes] = await Promise.all([
+    supabase.from('practice_questions').select('*').order('created_at', { ascending: false }),
+    supabase.from('question_solutions').select('*').order('created_at', { ascending: false })
+  ]);
+  return {
+    questions: (qRes && !qRes.error && qRes.data) ? qRes.data : [],
+    solutions: (solRes && !solRes.error && solRes.data) ? solRes.data : []
+  };
+}
+
+export async function adminSaveUniversity(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const slug = String(payload.slug || payload.name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  const row = {
+    slug: slug || `uni-${Date.now()}`,
+    name: String(payload.name || '').trim(),
+    short_name: String(payload.short_name || '').trim(),
+    location: String(payload.location || '').trim(),
+    official_website: String(payload.official_website || '').trim(),
+    is_verified: Boolean(payload.is_verified !== false),
+    verification_status: payload.verification_status || 'verified_portal',
+    created_by: authContext.user.id
+  };
+  const { data, error } = await supabase.from('universities').upsert(row, { onConflict: 'slug' }).select().single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'SAVE_UNIVERSITY', 'universities', data.id, `Saved university ${row.name}`);
+  return data;
+}
+
+export async function adminSaveCourse(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const totalSem = Math.max(1, Math.min(12, Number(payload.total_semesters || 6)));
+  const row = {
+    university_id: payload.university_id,
+    code: String(payload.code || '').trim(),
+    name: String(payload.name || '').trim(),
+    degree_level: payload.degree_level || 'UG',
+    total_semesters: totalSem,
+    department: String(payload.department || 'Commerce').trim(),
+    source_url: String(payload.source_url || '').trim(),
+    is_verified: Boolean(payload.is_verified !== false),
+    verification_status: payload.verification_status || 'verified',
+    created_by: authContext.user.id
+  };
+  const { data, error } = await supabase.from('courses').insert(row).select().single();
+  if (error) throw new Error(error.message);
+
+  const semRows = [];
+  for (let n = 1; n <= totalSem; n += 1) {
+    semRows.push({
+      course_id: data.id,
+      semester_number: n,
+      label: `Semester ${n}`,
+      academic_year_label: `Year ${Math.ceil(n / 2)}`
+    });
+  }
+  await supabase.from('academic_semesters').upsert(semRows, { onConflict: 'course_id,semester_number' });
+  await adminLogActivity(authContext, 'CREATE_COURSE', 'courses', data.id, `Added course ${row.name} (${totalSem} sems)`);
+  return data;
+}
+
+export async function adminSaveRegulation(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const row = {
+    university_id: payload.university_id,
+    course_id: payload.course_id || null,
+    regulation_year: String(payload.regulation_year || '').trim(),
+    title: String(payload.title || `${payload.regulation_year} Regulation`).trim(),
+    source_url: String(payload.source_url || '').trim(),
+    is_verified: Boolean(payload.is_verified),
+    verification_status: payload.verification_status || (payload.is_verified ? 'verified' : 'pending_review'),
+    created_by: authContext.user.id
+  };
+  const { data, error } = await supabase.from('academic_regulations').insert(row).select().single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'CREATE_REGULATION', 'academic_regulations', data.id, `Added regulation ${row.title}`);
+  return data;
+}
+
+export async function adminSaveCurriculumEntry(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const row = {
+    university_id: payload.university_id,
+    course_id: payload.course_id,
+    semester_id: payload.semester_id,
+    regulation_id: payload.regulation_id || null,
+    subject_id: payload.subject_id,
+    subject_code: String(payload.subject_code || '').trim(),
+    credits: Number(payload.credits || 4),
+    syllabus_summary_en: String(payload.syllabus_summary_en || '').trim(),
+    syllabus_summary_ta: String(payload.syllabus_summary_ta || '').trim(),
+    syllabus_bucket: payload.syllabus_bucket || 'study-materials',
+    syllabus_storage_path: String(payload.syllabus_storage_path || '').trim(),
+    source_url: String(payload.source_url || '').trim(),
+    academic_year: String(payload.academic_year || '').trim(),
+    verification_status: payload.verification_status || 'pending_review',
+    is_published: payload.is_published !== false,
+    created_by: authContext.user.id
+  };
+  const { data, error } = await supabase.from('university_curriculum').insert(row).select().single();
+  if (error) throw new Error(error.message);
+  await adminLogActivity(authContext, 'SAVE_CURRICULUM', 'university_curriculum', data.id, `Mapped subject ${row.subject_id}`);
+  return data;
+}
+
+export async function adminSavePracticeQuestion(authContext, payload) {
+  const supabase = requireAdminClient(authContext);
+  const qRow = {
+    subject_id: payload.subject_id,
+    chapter_name: String(payload.chapter_name || '').trim(),
+    unit_label: String(payload.unit_label || '').trim(),
+    title: String(payload.title || `${payload.max_marks || 10}M Practice Problem`).trim(),
+    question_type: payload.question_type || 'numerical',
+    question_en: String(payload.question_en || '').trim(),
+    question_ta: String(payload.question_ta || '').trim(),
+    max_marks: Math.max(1, Number(payload.max_marks || 10)),
+    difficulty: payload.difficulty || 'intermediate',
+    university_id: payload.university_id || null,
+    course_id: payload.course_id || null,
+    semester_id: payload.semester_id || null,
+    regulation_id: payload.regulation_id || null,
+    options_json: Array.isArray(payload.options_json) ? payload.options_json : [],
+    correct_answer: String(payload.correct_answer || '').trim(),
+    expected_solution_en: String(payload.expected_solution_en || '').trim(),
+    expected_solution_ta: String(payload.expected_solution_ta || '').trim(),
+    source_url: String(payload.source_url || '').trim(),
+    academic_year: String(payload.academic_year || '').trim(),
+    verification_status: payload.verification_status || 'verified',
+    is_published: payload.is_published !== false
+  };
+  const { data, error } = await supabase.from('practice_questions').insert(qRow).select().single();
+  if (error) throw new Error(error.message);
+
+  if (payload.expected_solution_en || payload.correct_answer || payload.formula_used) {
+    await supabase.from('question_solutions').insert({
+      practice_question_id: data.id,
+      solution_steps_json: Array.isArray(payload.solution_steps_json) ? payload.solution_steps_json : [],
+      final_answer: String(payload.correct_answer || '').trim(),
+      formula_used: String(payload.formula_used || '').trim(),
+      explanation_en: String(payload.expected_solution_en || '').trim(),
+      explanation_ta: String(payload.expected_solution_ta || '').trim(),
+      source_url: String(payload.source_url || '').trim(),
+      verification_status: payload.verification_status || 'verified',
+      created_by: authContext.user.id
+    });
+  }
+  await adminLogActivity(authContext, 'CREATE_PRACTICE_QUESTION', 'practice_questions', data.id, `Added practice question (${qRow.max_marks}M)`);
+  return data;
+}

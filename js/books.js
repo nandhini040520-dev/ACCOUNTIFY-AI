@@ -112,8 +112,8 @@ import {
       const desc = lang === 'ta' && item.description_ta ? item.description_ta : (item.description_en || '');
       const isSaved = Boolean(bookmarkMap[String(item.id)]);
 
-      const hasDirectPdf = Boolean(item.pdf_url && /^https?:\/\//i.test(item.pdf_url));
-      const hasStoragePdf = Boolean(item.storage_path);
+      const hasDirectPdf = Boolean(item.pdf_url && /^https?:\/\//i.test(item.pdf_url)) && item.download_permitted !== false;
+      const hasStoragePdf = Boolean(item.storage_path) && item.download_permitted !== false;
       const hasOnlineRead = Boolean(item.online_read_url && /^https?:\/\//i.test(item.online_read_url));
       const bucketHint = item.storage_bucket || 'books';
 
@@ -124,6 +124,7 @@ import {
               <span class="badge badge-blue">${ui.escapeHtml(getSubjectName(item.subject_id))}</span>
               <span class="badge badge-green">${ui.escapeHtml(formatKindLabel(item.material_kind))}</span>
               <span class="badge badge-amber">${ui.escapeHtml((item.language || 'en').toUpperCase())}</span>
+              ${item.academic_year ? `<span class="badge">${ui.escapeHtml(item.academic_year)}</span>` : ''}
             </div>
             <button type="button" class="btn btn-secondary btn-sm" data-bookmark-book="${ui.escapeHtml(item.id)}" aria-label="Bookmark book">
               ${isSaved ? 'Saved ★' : 'Save ☆'}
@@ -139,7 +140,9 @@ import {
 
           <p class="text-muted" style="font-size:13.5px; line-height:1.55; flex:1;">${ui.escapeHtml(desc)}</p>
 
-          <div style="font-size:11.5px; color:var(--brand-accent); font-weight:600;">License: ${ui.escapeHtml(item.license_type || 'Educational Open Access')}</div>
+          <div style="font-size:11.5px; color:var(--brand-accent); font-weight:600;">
+            License: ${ui.escapeHtml(item.license_type || 'Educational Open Access')} • ${item.verification_status === 'unverified' ? 'Unverified Source' : 'Verified Educational Source'}
+          </div>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px; padding-top:10px; border-top:1px solid var(--border-subtle);">
             ${hasOnlineRead ? `<a href="${ui.escapeHtml(item.online_read_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex:1;">Read Online ↗</a>` : ''}

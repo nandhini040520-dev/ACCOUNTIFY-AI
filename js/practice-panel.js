@@ -7,8 +7,10 @@ import { invokeAiEdgeFunction } from './ai-service.js';
 import {
   fetchPracticeAttempts,
   fetchSubjectsList,
+  fetchExpandedPracticeBank,
   subscribeToRealtimeChanges
 } from './content-service.js';
+import { mountCurriculumSelector } from './curriculum-selector.js';
 
 (function () {
   const ui = window.AccountifyUI;
@@ -19,6 +21,10 @@ import {
   let evalLang = (i18n && i18n.getLanguage() === 'ta') ? 'ta' : 'en';
   let allSubjects = [];
   let sampleQuestionsBySubject = {};
+  let practiceBankItems = [];
+  let practiceSolutionsByQid = {};
+  let bankFilters = { unit: 'all', marks: 'all', type: 'all', query: '' };
+  let practiceCurriculum = { selection: { universityId: 'all' }, resolution: null };
   let historyAttempts = [];
   let isSubmitting = false;
   let eventsBound = false;
@@ -239,7 +245,7 @@ import {
       ${evaluation.mistakeAnalysis ? `<div class="drawer-section" style="margin-top:14px;"><h4>Detailed Mistake Analysis</h4><p style="font-size:13.5px; line-height:1.6;">${ui.escapeHtml(evaluation.mistakeAnalysis)}</p></div>` : ''}
 
       <div class="drawer-section" style="margin-top:14px; background:rgba(22,101,52,0.06); border:1px solid rgba(22,101,52,0.25); border-radius:var(--radius-sm); padding:14px;">
-        <h4 style="color:var(--success);">Complete Correct Solution &amp; Final Answer</h4>
+        <h4 style="color:var(--success);">Complete Correct Solution &amp; Final Answer (AI-Estimated Evaluation Aid)</h4>
         ${solStepsHtml}
         ${tableHtml}
         ${evaluation.correctFinalAnswer ? `<p style="font-size:14px; font-weight:750; margin-top:10px; color:var(--text-primary);">Final Answer: ${ui.escapeHtml(evaluation.correctFinalAnswer)}</p>` : ''}
@@ -406,6 +412,33 @@ import {
     const form = document.getElementById('practiceForm');
     if (form) form.addEventListener('submit', handleSubmit);
 
+    const bankToggle = document.getElementById('togglePracticeBankBtn');
+    const bankDrawer = document.getElementById('practiceBankDrawer');
+    if (bankToggle && bankDrawer) {
+      bankToggle.addEventListener('click', () => {
+        const hidden = bankDrawer.classList.toggle('hidden');
+        bankToggle.textContent = hidden ? 'Show Question Bank' : 'Hide Question Bank';
+      });
+    }
+
+    const bindBankSel = (id, key, isInput = false) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener(isInput ? 'input' : 'change', () => {
+        bankFilters[key] = el.value || (isInput ? '' : 'all');
+        renderPracticeBank();
+      });
+    };
+    bindBankSel('bankFilterUnit', 'unit');
+    bindBankSel('bankFilterMarks', 'marks');
+    bindBankSel('bankFilterType', 'type');
+    bindBankSel('bankFilterSearch', 'query', true);
+
+    const subjEl = document.getElementById('practiceSubjectSelect');
+    if (subjEl) {
+      subjEl.addEventListener('change', () => renderPracticeBank());
+    }
+
     const clearBtn = document.getElementById('practiceClearBtn');
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
@@ -464,6 +497,159 @@ import {
     });
   }
 
+  function buildPracticeBankPool(dbBank) {
+    const items = [];
+    const seen = new Set();
+    const solMap = {};
+
+    (dbBank && Array.isArray(dbBank.solutions) ? dbBank.solutions : []).forEach((s) => {
+      if (s.practice_question_id) solMap[String(s.practice_question_id)] = s;
+      if (s.exam_question_id) solMap[String(s.exam_question_id)] = s;
+    });
+    practiceSolutionsByQid = solMap;
+
+    const pushItem = (item) => {
+      const key = String(item.question_en || '').trim().toLowerCase().slice(0, 120);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      items.push(item);
+    };
+
+    // 1. Supabase `practice_questions`
+    (dbBank && Array.isArray(dbBank.questions) ? dbBank.questions : []).forEach((q) => {
+      if (q.is_published === false) return;
+      pushItem({
+        id: q.id,
+        subject_id: q.subject_id || 'financial-accounting',
+        unit_label: q.unit_label || 'Unit 1',
+        chapter_name: q.chapter_name || '',
+        marks: Number(q.max_marks || 10),
+        question_type: q.question_type || 'numerical',
+        question_en: q.question_en,
+        question_ta: q.question_ta || '',
+        solution: q.expected_solution_en || (solMap[String(q.id)] && solMap[String(q.id)].explanation_en) || '',
+        final_answer: q.correct_answer || (solMap[String(q.id)] && solMap[String(q.id)].final_answer) || '',
+        verification_status: q.verification_status || 'verified',
+        source_url: q.source_url || '',
+        university_id: q.university_id || null,
+        course_id: q.course_id || null,
+        semester_id: q.semester_id || null
+      });
+    });
+
+    // 2. Bilingual Exam Bank (1/2/5/8/10/13/16 marks)
+    const examBank = (window.AccountifyExamBank && Array.isArray(window.AccountifyExamBank.EXAM_QUESTIONS))
+      ? window.AccountifyExamBank.EXAM_QUESTIONS
+      : [];
+    examBank.forEach((eq) => {
+      pushItem({
+        id: eq.id,
+        subject_id: eq.subject_id || 'financial-accounting',
+        unit_label: eq.unit_number ? `Unit ${eq.unit_number}` : 'Unit 1',
+        chapter_name: eq.chapter_name || '',
+        marks: Number(eq.marks || 5),
+        question_type: eq.question_type || 'short_answer',
+        question_en: eq.question_en,
+        question_ta: eq.question_ta || '',
+        solution: eq.model_answer_en || '',
+        final_answer: eq.correct_answer || '',
+        verification_status: eq.is_verified ? 'verified' : 'practice_bank',
+        source_url: ''
+      });
+    });
+
+    // 3. Chapter-level Case Studies & Numerical Practice Problems
+    allSubjects.forEach((s) => {
+      (s.chapters || []).forEach((ch) => {
+        (ch.practiceQuestions || []).forEach((qt, idx) => {
+          pushItem({
+            id: `${s.id}-${ch.key}-pq-${idx}`,
+            subject_id: s.id,
+            unit_label: ch.unit || 'Unit 1',
+            chapter_name: ch.title || '',
+            marks: 10,
+            question_type: 'numerical',
+            question_en: qt,
+            question_ta: '',
+            solution: (ch.solvedProblem && Array.isArray(ch.solvedProblem.steps)) ? ch.solvedProblem.steps.join(' -> ') : '',
+            final_answer: '',
+            verification_status: 'verified',
+            source_url: ''
+          });
+        });
+      });
+    });
+
+    practiceBankItems = items;
+  }
+
+  function renderPracticeBank() {
+    const listEl = document.getElementById('practiceBankList');
+    if (!listEl) return;
+
+    const activeSubject = (document.getElementById('practiceSubjectSelect') || {}).value || 'all';
+    const q = bankFilters.query.trim().toLowerCase();
+    const sel = practiceCurriculum.selection || {};
+    const subjAllowSet = (practiceCurriculum.resolution && Array.isArray(practiceCurriculum.resolution.subjectIds))
+      ? new Set(practiceCurriculum.resolution.subjectIds)
+      : null;
+
+    const filtered = practiceBankItems.filter((item) => {
+      if (activeSubject !== 'all' && item.subject_id && item.subject_id !== activeSubject) return false;
+      if (subjAllowSet && item.subject_id && !subjAllowSet.has(item.subject_id)) return false;
+      if (sel.universityId && sel.universityId !== 'all' && item.university_id && String(item.university_id) !== String(sel.universityId)) return false;
+      if (sel.courseId && sel.courseId !== 'all' && item.course_id && String(item.course_id) !== String(sel.courseId)) return false;
+      if (bankFilters.unit !== 'all' && String(item.unit_label || '').toLowerCase() !== bankFilters.unit.toLowerCase()) return false;
+      if (bankFilters.marks !== 'all' && String(item.marks) !== String(bankFilters.marks)) return false;
+      if (bankFilters.type !== 'all' && String(item.question_type || '').toLowerCase() !== bankFilters.type.toLowerCase()) return false;
+      if (!q) return true;
+      return `${item.question_en} ${item.chapter_name} ${item.unit_label}`.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="padding:14px; grid-column:1/-1;" class="text-muted">No matching practice questions for the current filter. Select "All Marks" or "All Units" above, or type any custom question below.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.slice(0, 18).map((item, idx) => `
+      <article class="card" style="padding:12px 14px; background:var(--bg-muted-panel); display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
+          <span class="badge badge-indigo">${ui.escapeHtml(String(item.marks))} Marks</span>
+          <span class="badge badge-blue">${ui.escapeHtml(item.unit_label || 'Unit 1')}</span>
+          <span class="badge">${ui.escapeHtml(String(item.question_type || 'numerical').replace(/_/g, ' '))}</span>
+        </div>
+        <p style="font-size:13px; line-height:1.45; font-weight:600; flex:1;">${ui.escapeHtml(item.question_en)}</p>
+        ${(item.solution || item.final_answer)
+          ? `<details style="font-size:12px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:6px; padding:6px 8px;">
+              <summary style="cursor:pointer; font-weight:600;">View Verified Solution</summary>
+              ${item.final_answer ? `<div style="margin-top:4px; color:var(--success);"><strong>Answer:</strong> ${ui.escapeHtml(item.final_answer)}</div>` : ''}
+              ${item.solution ? `<div style="margin-top:4px; white-space:pre-wrap;">${ui.escapeHtml(item.solution)}</div>` : ''}
+            </details>`
+          : ''}
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" data-load-bank-q="${idx}">Practice &amp; Check Answer</button>
+          ${item.source_url ? `<a href="${ui.escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Source ↗</a>` : ''}
+        </div>
+      </article>
+    `).join('');
+
+    listEl.querySelectorAll('[data-load-bank-q]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = filtered[Number(btn.getAttribute('data-load-bank-q'))];
+        if (!chosen) return;
+        const qEl = document.getElementById('practiceQuestionInput');
+        const mEl = document.getElementById('practiceMaxMarksSelect');
+        if (qEl) qEl.value = chosen.question_en;
+        if (mEl) {
+          const hasOpt = Array.from(mEl.options).some((o) => o.value === String(chosen.marks));
+          if (hasOpt) mEl.value = String(chosen.marks);
+        }
+        const aEl = document.getElementById('practiceAnswerInput');
+        if (aEl) aEl.focus();
+      });
+    });
+  }
+
   async function initPage(authContext) {
     if (authContext) window.AccountifyAuthContext = authContext;
     ui.initAppShell(
@@ -473,8 +659,12 @@ import {
     );
     bindEvents();
 
-    const dbSubjects = await fetchSubjectsList();
+    const [dbSubjects, dbBank] = await Promise.all([
+      fetchSubjectsList(),
+      fetchExpandedPracticeBank()
+    ]);
     buildSubjectAndSampleCatalog(dbSubjects);
+    buildPracticeBankPool(dbBank);
 
     const params = new URLSearchParams(window.location.search);
     const preSubject = params.get('subject') || 'financial-accounting';
@@ -487,6 +677,20 @@ import {
       const qEl = document.getElementById('practiceQuestionInput');
       if (qEl) qEl.value = preQuestion;
     }
+
+    mountCurriculumSelector('practiceCurriculumHost', {
+      title: 'Filter Practice Bank by University • Course • Semester • Regulation',
+      compact: true,
+      onChange: (next) => {
+        practiceCurriculum = next || { selection: { universityId: 'all' }, resolution: null };
+        renderPracticeBank();
+      }
+    }).then((initial) => {
+      if (initial && initial.selection && initial.selection.universityId !== 'all') {
+        practiceCurriculum = initial;
+      }
+      renderPracticeBank();
+    });
 
     document.querySelectorAll('[data-practice-lang]').forEach((b) => {
       const active = b.getAttribute('data-practice-lang') === evalLang;

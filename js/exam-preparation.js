@@ -530,13 +530,20 @@ import { invokeAiEdgeFunction } from './ai-service.js';
 
   function renderPapersTab() {
     const subVal = (document.getElementById('paperFilterSubject') || {}).value || 'all';
+    const catVal = (document.getElementById('paperFilterCategory') || {}).value || 'all';
     const uniVal = ((document.getElementById('paperFilterUniversity') || {}).value || '').trim().toLowerCase();
+    const courseVal = ((document.getElementById('paperFilterCourse') || {}).value || '').trim().toLowerCase();
+    const regVal = ((document.getElementById('paperFilterRegulation') || {}).value || '').trim().toLowerCase();
     const yearVal = ((document.getElementById('paperFilterYear') || {}).value || '').trim();
     const semVal = ((document.getElementById('paperFilterSemester') || {}).value || '').trim().toLowerCase();
 
     const filtered = allPapers.filter((p) => {
+      const cat = p.paper_category || (p.is_verified_paper ? 'official_pyq' : 'official_model');
       if (subVal !== 'all' && p.subject_id !== subVal) return false;
+      if (catVal !== 'all' && cat !== catVal) return false;
       if (uniVal && !`${p.university} ${p.college}`.toLowerCase().includes(uniVal)) return false;
+      if (courseVal && !`${p.degree} ${p.department}`.toLowerCase().includes(courseVal)) return false;
+      if (regVal && !String(p.regulation_year || '').toLowerCase().includes(regVal)) return false;
       if (yearVal && String(p.exam_year || '') !== yearVal) return false;
       if (semVal && !String(p.semester || '').toLowerCase().includes(semVal)) return false;
       return true;
@@ -548,26 +555,40 @@ import { invokeAiEdgeFunction } from './ai-service.js';
     if (!filtered.length) {
       listEl.innerHTML = `
         <div class="card">
-          <h3 style="font-size:16px; margin-bottom:6px;">No Uploaded Previous Year Question Papers Yet</h3>
+          <h3 style="font-size:16px; margin-bottom:6px;">No Matching Model or Previous-Year Question Papers</h3>
           <p class="text-muted" style="font-size:13.5px; line-height:1.6;">
-            Accountify AI never fabricates or invents "official university PYQs". Once an administrator uploads verified question paper PDFs in <strong>Admin CMS → Exam Management</strong>, students can search by university, college, semester, and year and open/download them securely via Supabase Storage.
+            Accountify AI strictly distinguishes Official Previous-Year Papers, Official Model Question Papers, and AI-Generated Practice Papers without fabricating university exams. Administrators can add verified links or PDFs in <strong>Admin CMS → Exam Management / Universities &amp; Curriculum CMS</strong>.
           </p>
         </div>
       `;
       return;
     }
 
+    const categoryBadge = (p) => {
+      if (p.paper_category === 'ai_generated_practice') {
+        return '<span class="badge badge-amber">AI-Generated Practice Paper (Not Official)</span>';
+      }
+      if (p.paper_category === 'official_model') {
+        return `<span class="badge ${p.is_verified_paper ? 'badge-green' : 'badge-blue'}">Official Model Question Paper</span>`;
+      }
+      return `<span class="badge ${p.is_verified_paper ? 'badge-green' : 'badge-amber'}">${p.is_verified_paper ? 'Official Previous-Year Paper (Verified)' : 'Previous-Year Paper (Pending Review)'}</span>`;
+    };
+
     listEl.innerHTML = `<div class="content-grid">${filtered.map((p) => `
       <article class="card">
-        <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
           <span class="badge badge-blue">${p.exam_year || 'Paper'} • ${p.max_marks || 75}M</span>
-          <span class="badge ${p.is_verified_paper ? 'badge-green' : 'badge-amber'}">${p.is_verified_paper ? 'Verified PYQ' : 'Uploaded Paper'}</span>
+          ${categoryBadge(p)}
         </div>
         <h3 style="font-size:15.5px; margin-bottom:6px;">${ui.escapeHtml(pick(p, 'title', 'title_ta'))}</h3>
         <p class="text-dim" style="font-size:12.5px; margin-bottom:8px;">
-          ${ui.escapeHtml(p.university || 'University Paper')} ${p.college ? `• ${ui.escapeHtml(p.college)}` : ''} • ${ui.escapeHtml(p.degree || 'B.Com')} ${p.semester ? `(${ui.escapeHtml(p.semester)})` : ''}
+          ${ui.escapeHtml(p.university || 'University Paper')} ${p.college ? `• ${ui.escapeHtml(p.college)}` : ''} • ${ui.escapeHtml(p.degree || 'B.Com')} ${p.semester ? `(${ui.escapeHtml(p.semester)})` : ''} ${p.regulation_year ? `• Reg ${ui.escapeHtml(p.regulation_year)}` : ''}
         </p>
-        ${p.storage_path ? `<button type="button" class="btn btn-primary btn-sm download-paper-btn" data-path="${ui.escapeHtml(p.storage_path)}" data-bucket="${ui.escapeHtml(p.bucket_id || 'exam-papers')}">View / Download PDF</button>` : '<span class="text-dim" style="font-size:12px;">Metadata entry only</span>'}
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          ${p.storage_path && p.download_permitted !== false ? `<button type="button" class="btn btn-primary btn-sm download-paper-btn" data-path="${ui.escapeHtml(p.storage_path)}" data-bucket="${ui.escapeHtml(p.bucket_id || 'exam-papers')}">View / Download PDF</button>` : ''}
+          ${p.source_url && /^https?:\/\//i.test(p.source_url) ? `<a href="${ui.escapeHtml(p.source_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Original Source ↗</a>` : ''}
+          ${!p.storage_path && !p.source_url ? '<span class="text-dim" style="font-size:12px;">Metadata entry only</span>' : ''}
+        </div>
       </article>
     `).join('')}</div>`;
 
@@ -710,7 +731,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
       if (el) el.addEventListener('change', renderQuestionsTab);
     });
 
-    ['paperFilterSubject', 'paperFilterUniversity', 'paperFilterYear', 'paperFilterSemester'].forEach((id) => {
+    ['paperFilterSubject', 'paperFilterCategory', 'paperFilterUniversity', 'paperFilterCourse', 'paperFilterRegulation', 'paperFilterYear', 'paperFilterSemester'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', renderPapersTab);
     });

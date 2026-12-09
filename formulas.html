@@ -23,6 +23,7 @@
       <header id="appTopbar" class="app-topbar"></header>
 
       <main class="app-content">
+        <div id="formulasCurriculumHost"></div>
         <!-- Search & Category Filters -->
         <section class="filter-toolbar fade-in" aria-label="Formula Filters">
           <div class="search-box" style="flex:1; min-width:220px;">
@@ -33,6 +34,18 @@
             <label for="formulaSearchInput" class="sr-only">Search formulas</label>
             <input type="search" id="formulaSearchInput" class="form-control" placeholder="Search formula (e.g., EOQ, Current Ratio, SLM, COGS)...">
           </div>
+
+          <select id="formulaSubjectFilter" class="form-control filter-select" aria-label="Filter by subject">
+            <option value="all">All Subjects</option>
+          </select>
+
+          <select id="formulaUnitFilter" class="form-control filter-select" aria-label="Filter by unit">
+            <option value="all">All Units</option>
+          </select>
+
+          <select id="formulaChapterFilter" class="form-control filter-select" aria-label="Filter by chapter or topic">
+            <option value="all">All Chapters / Topics</option>
+          </select>
 
           <select id="formulaCategoryFilter" class="form-control filter-select" aria-label="Filter by accounting method or category">
             <option value="all">All 19 Accounting Methods</option>
@@ -62,6 +75,7 @@
   <script src="js/formulas-data.js"></script>
   <script src="js/curriculum-data.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/academic-catalog.js"></script>
   <script src="js/main.js"></script>
   <script type="module" src="js/auth-guard.js"></script>
   <script type="module" src="js/formulas.js"></script>

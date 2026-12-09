@@ -656,3 +656,37 @@ window.AccountifyFormulasCatalog = [
     is_premium: false
   }
 ];
+
+(function () {
+  var unitChapterMeta = {
+    'm1-journal-entries': { unit_label: 'Unit 1', chapter_name: 'Double-Entry Bookkeeping & Journal', topic: 'Trade & Cash Discount Netting' },
+    'm2-ledger-balancing': { unit_label: 'Unit 1', chapter_name: 'Ledger Posting & Balancing', topic: 'Debit & Credit Closing Balances' },
+    'm3-trial-balance': { unit_label: 'Unit 2', chapter_name: 'Trial Balance', topic: 'Arithmetical Equality Verification' },
+    'm4-brs': { unit_label: 'Unit 2', chapter_name: 'Bank Reconciliation Statement', topic: 'Cash Book vs Pass Book Reconciliation' },
+    'm5-depreciation-slm-wdv': { unit_label: 'Unit 3', chapter_name: 'Depreciation Accounting', topic: 'SLM & WDV Methods' },
+    'm6-final-accounts-cogs': { unit_label: 'Unit 4', chapter_name: 'Final Accounts', topic: 'COGS & Gross Profit' },
+    'm7-single-entry': { unit_label: 'Unit 5', chapter_name: 'Accounts from Incomplete Records', topic: 'Statement of Affairs & Net Profit' },
+    'm8-partnership-goodwill': { unit_label: 'Unit 2', chapter_name: 'Admission & Goodwill', topic: 'Super Profit Valuation' },
+    'm9-corporate-pro-rata': { unit_label: 'Unit 1', chapter_name: 'Share Capital & Forfeiture', topic: 'Pro-Rata Allotment & Capital Reserve' },
+    'm10-cost-sheet': { unit_label: 'Unit 1', chapter_name: 'Cost Sheet', topic: 'Prime, Works & Total Cost' },
+    'm11-eoq-inventory': { unit_label: 'Unit 2', chapter_name: 'Material Control', topic: 'Economic Order Quantity (EOQ)' },
+    'm12-bep-marginal': { unit_label: 'Unit 3', chapter_name: 'Marginal Costing & CVP', topic: 'Break-Even Point & P/V Ratio' },
+    'm13-liquidity-ratios': { unit_label: 'Unit 1', chapter_name: 'Ratio Analysis', topic: 'Current & Quick Liquidity Ratios' },
+    'm14-profitability-ratios': { unit_label: 'Unit 1', chapter_name: 'Ratio Analysis', topic: 'Gross & Net Profit Margins, ROE' },
+    'm15-gst-itc': { unit_label: 'Unit 4', chapter_name: 'GST Input Tax Credit', topic: 'IGST, CGST & SGST Set-off Order' },
+    'm16-fm-npv': { unit_label: 'Unit 3', chapter_name: 'Capital Budgeting', topic: 'Net Present Value (NPV)' },
+    'm17-fm-wacc': { unit_label: 'Unit 2', chapter_name: 'Cost of Capital', topic: 'Weighted Average Cost of Capital (WACC)' },
+    'm18-cash-flow-as3': { unit_label: 'Unit 2', chapter_name: 'Cash Flow Statement (AS-3)', topic: 'Operating Cash Flow Indirect Method' },
+    'm19-comparative-common-size': { unit_label: 'Unit 1', chapter_name: 'Comparative & Common-Size Analysis', topic: 'Horizontal & Vertical Percentages' }
+  };
+
+  if (typeof window !== 'undefined' && Array.isArray(window.AccountifyFormulasCatalog)) {
+    window.AccountifyFormulasCatalog.forEach(function (f) {
+      var meta = unitChapterMeta[f.id] || {};
+      if (!f.unit_label) f.unit_label = meta.unit_label || 'Unit 1';
+      if (!f.chapter_name) f.chapter_name = meta.chapter_name || f.category || 'Core Topic';
+      if (!f.topic) f.topic = meta.topic || f.category || 'Accounting Formula';
+      if (!f.verification_status) f.verification_status = 'verified';
+    });
+  }
+})();
