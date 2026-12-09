@@ -58,7 +58,7 @@ for (const file of [...walkJsFiles(path.join(ROOT, 'js')), ...htmlFiles]) {
   if (/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]{20,}/.test(content)) {
     errors.push(`Hardcoded JWT token leaked in frontend file: ${rel}`);
   }
-  if (content.includes('nandhu@45gmail.com')) {
+  if (content.includes('nandhu@45gmail.com') || content.includes('nandhu@45gamil.com')) {
     errors.push(`Hardcoded admin email leaked in frontend file: ${rel}`);
   }
 }

@@ -64,6 +64,23 @@ async function runSetupAdmin() {
     }
     targetUser = created.user;
     console.log(`Created verified Supabase Auth user for ${adminEmail} (${targetUser.id}).`);
+  } else if (adminPassword) {
+    if (adminPassword.length < 8) {
+      console.error('ERROR: ADMIN_INITIAL_PASSWORD must be at least 8 characters to update the admin password.');
+      process.exit(1);
+    }
+
+    const { data: updated, error: updateErr } = await service.auth.admin.updateUserById(targetUser.id, {
+      password: adminPassword,
+      email_confirm: true
+    });
+
+    if (updateErr || !updated || !updated.user) {
+      console.error('Failed to update admin password:', (updateErr && updateErr.message) || 'Unknown error');
+      process.exit(1);
+    }
+    targetUser = updated.user;
+    console.log(`Updated password and verified Supabase Auth user for ${adminEmail} (${targetUser.id}).`);
   }
 
   const { error: profErr } = await service

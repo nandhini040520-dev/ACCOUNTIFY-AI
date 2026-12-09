@@ -106,7 +106,7 @@ export function getServerConfig() {
   const rawGeminiApiKey = String(process.env.GEMINI_API_KEY || '').trim();
   const geminiModel = String(process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
   const aiProvider = String(process.env.AI_PROVIDER || 'gemini').trim().toLowerCase();
-  const adminEmail = String(process.env.ADMIN_EMAIL || 'nandhu@45gmail.com').trim().toLowerCase();
+  const adminEmail = String(process.env.ADMIN_EMAIL || 'nandhu@45gamil.com').trim().toLowerCase();
 
   const urlCheck = classifyUrlStatus(rawSupabaseUrl);
   const pubCheck = classifyKeyStatus(rawPublishableKey, 20);
