@@ -5,7 +5,7 @@
  *
  * Usage:
  *   1. Configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, and `ADMIN_INITIAL_PASSWORD` in `.env`
- *   2. Run: `npm run setup:admin`
+ *   2. Run: `npm run setup:admin` (or `npm run setup:admin -- --reset` to remove old admin data and recreate)
  */
 
 import { getServerConfig } from '../config/env.js';
@@ -22,6 +22,7 @@ async function runSetupAdmin() {
 
   const adminEmail = cfg.adminEmail;
   const adminPassword = String(process.env.ADMIN_INITIAL_PASSWORD || '').trim();
+  const shouldReset = process.argv.includes('--reset') || String(process.env.RESET_EXISTING_ADMINS || '').toLowerCase() === 'true';
 
   if (!adminEmail) {
     console.error('ERROR: ADMIN_EMAIL is missing.');
@@ -34,9 +35,49 @@ async function runSetupAdmin() {
     process.exit(1);
   }
 
-  let targetUser = (usersPage && usersPage.users || []).find(
-    (u) => String(u.email || '').toLowerCase() === adminEmail
-  );
+  const allUsers = (usersPage && usersPage.users) || [];
+
+  if (shouldReset) {
+    if (!adminPassword || adminPassword.length < 8) {
+      console.error('ERROR: Set ADMIN_INITIAL_PASSWORD (min 8 chars) in .env before running --reset.');
+      process.exit(1);
+    }
+
+    const adminIdsToRemove = new Set();
+    for (const u of allUsers) {
+      if (String(u.email || '').toLowerCase() === adminEmail) {
+        adminIdsToRemove.add(u.id);
+      }
+    }
+
+    const { data: adminProfiles } = await service.from('profiles').select('id').eq('role', 'admin');
+    for (const row of adminProfiles || []) {
+      if (row && row.id) adminIdsToRemove.add(row.id);
+    }
+
+    const { data: adminRoles } = await service.from('user_roles').select('user_id').eq('role', 'admin');
+    for (const row of adminRoles || []) {
+      if (row && row.user_id) adminIdsToRemove.add(row.user_id);
+    }
+
+    if (adminIdsToRemove.size > 0) {
+      const ids = [...adminIdsToRemove];
+      await service.from('user_roles').delete().in('user_id', ids);
+      await service.from('profiles').delete().in('id', ids);
+      for (const uid of ids) {
+        const { error: delErr } = await service.auth.admin.deleteUser(uid);
+        if (delErr) {
+          console.warn(`Warning deleting old admin Auth user ${uid}:`, delErr.message);
+        } else {
+          console.log(`Deleted previous Supabase admin user (${uid}).`);
+        }
+      }
+    }
+  }
+
+  let targetUser = shouldReset
+    ? null
+    : allUsers.find((u) => String(u.email || '').toLowerCase() === adminEmail);
 
   if (!targetUser) {
     if (!adminPassword || adminPassword.length < 8) {
