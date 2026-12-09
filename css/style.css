@@ -79,6 +79,8 @@
   --bg-img-8: url('../images/ChatGPT%20Image%20Dec%208%2C%202026%2C%2003_09_14%20PM-8.png');
   --bg-img-9: url('../images/ChatGPT%20Image%20Dec%208%2C%202026%2C%2003_09_15%20PM-9.png');
   --bg-img-10: url('../images/ChatGPT%20Image%20Dec%208%2C%202026%2C%2003_09_16%20PM-10.png');
+  --bg-img-11: url('../images/Luxurious%20Accounting%20Study%20Desk.png');
+  --bg-img-12: url('../images/Sunlit%20Bronze%20Finance%20Workspace.png');
   --page-bg-image: var(--bg-img-1);
   --page-bg-pos: right center;
   --page-bg-opacity: 0.34;
@@ -156,6 +158,16 @@ body[data-bg-theme="calculator-charts"] { --page-bg-image: var(--bg-img-7); }
 body[data-bg-theme="commerce-globe"] { --page-bg-image: var(--bg-img-8); }
 body[data-bg-theme="certificate"] { --page-bg-image: var(--bg-img-9); }
 body[data-bg-theme="lightbulb-books"] { --page-bg-image: var(--bg-img-10); }
+body[data-bg-theme="login-desk"] {
+  --page-bg-image: var(--bg-img-11);
+  --page-bg-pos: center bottom;
+  --page-bg-opacity: 0.44;
+}
+body[data-bg-theme="bronze-workspace"] {
+  --page-bg-image: var(--bg-img-12);
+  --page-bg-pos: right center;
+  --page-bg-opacity: 0.36;
+}
 
 h1, h2, h3, .hero-title, .section-title, .brand-name, .panel-title, .auth-header h1, .card-title {
   font-family: var(--font-display);
@@ -3173,6 +3185,16 @@ body.auth-pending .app-shell {
   display: flex;
   align-items: center;
   padding: 40px 0 54px;
+}
+
+body[data-bg-theme="login-desk"] .hero-luxury-backdrop,
+body[data-bg-theme="login-desk"] .luxury-login-shell {
+  background-image:
+    linear-gradient(102deg, rgba(250, 248, 244, 0.86) 0%, rgba(250, 248, 244, 0.68) 46%, rgba(250, 248, 244, 0.34) 76%, rgba(250, 248, 244, 0.20) 100%),
+    var(--bg-img-11);
+  background-position: center bottom;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .guest-tools-pill-row {

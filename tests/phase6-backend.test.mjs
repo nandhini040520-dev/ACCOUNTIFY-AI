@@ -953,10 +953,10 @@ test('8. Admin Panel Login Flow (admin-login.html), Admin API Authorization & 24
       vercelJson.rewrites.some((r) => r.source === '/api/(.*)' && String(r.destination).includes('/api/index.mjs'))
   );
 
-  // Verify all 10 images from D:\accountancy ai\images\ exist and are wired into css/style.css backgrounds
+  // Verify all 12 images from D:\accountancy ai\images\ exist and are wired into css/style.css backgrounds
   const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   const imageFiles = fs.readdirSync(path.join(ROOT, 'images')).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
-  assert.equal(imageFiles.length, 10, 'Expected all 10 images in images/ folder');
+  assert.equal(imageFiles.length, 12, 'Expected all 12 images in images/ folder');
   for (const imgName of imageFiles) {
     assert.ok(
       styleCss.includes(encodeURI(imgName).replace(/,/g, '%2C')),
