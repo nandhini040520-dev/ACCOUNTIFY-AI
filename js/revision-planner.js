@@ -70,7 +70,7 @@ import {
       const pct = units.length ? Math.round((done / units.length) * 100) : 0;
 
       return `
-        <article class="card" style="margin-bottom:14px; background:rgba(5,9,20,0.5);">
+        <article class="card" style="margin-bottom:14px; background:var(--bg-muted-panel);">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
             <div>
               <span class="badge badge-indigo">${ui.escapeHtml(subjMap.get(plan.subject_id) || plan.subject_id)}</span>

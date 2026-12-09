@@ -234,7 +234,7 @@ import {
 
     return `
       <div class="chapter-reader-panel" style="display:flex; flex-direction:column; gap:14px; margin-top:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; background:rgba(15,23,42,0.7); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:14px;">
           <div>
             <span class="badge badge-blue" style="margin-bottom:6px;">${ui.escapeHtml(chapter.unit || 'Unit')}</span>
             <h3 style="font-size:16.5px; font-weight:750;">${ui.escapeHtml(chTitle)}</h3>

@@ -126,7 +126,7 @@ import { hasPremiumAccess } from './subscription.js';
             ${steps.length ? `<ol style="padding-left:18px; font-size:12.8px; color:var(--text-secondary); display:flex; flex-direction:column; gap:3px;">${steps.map((s) => `<li>${ui.escapeHtml(s)}</li>`).join('')}</ol>` : ''}
           </div>
 
-          ${f.worked_example ? `<div style="background:rgba(15,23,42,0.55); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:10px 12px; font-size:13px;"><strong style="color:var(--brand-accent);">Solved Example:</strong> ${ui.escapeHtml(f.worked_example)}</div>` : ''}
+          ${f.worked_example ? `<div style="background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:10px 12px; font-size:13px;"><strong style="color:var(--brand-accent);">Solved Example:</strong> ${ui.escapeHtml(f.worked_example)}</div>` : ''}
 
           ${practical ? `<div style="font-size:12.8px;"><strong>Practical Example:</strong> <span class="text-muted">${ui.escapeHtml(practical)}</span></div>` : ''}
           ${mistakes ? `<div style="font-size:12.8px; background:rgba(245,158,11,0.08); border-left:3px solid var(--warning); padding:8px 10px; border-radius:4px;"><strong style="color:var(--warning);">Common Mistake to Avoid:</strong> <span class="text-muted">${ui.escapeHtml(mistakes)}</span></div>` : ''}

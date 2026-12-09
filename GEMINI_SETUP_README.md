@@ -88,12 +88,12 @@ supabase functions deploy ai-error-detective
 
 ---
 
-## Step 5: Verify Frontend Configuration
+## Step 5: Verify Centralized Configuration
 
-1. Confirm [`js/supabase-config.js`](js/supabase-config.js) contains your public `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and public `SUPABASE_PUBLISHABLE_KEY` (or configure them on `login.html`).
-2. By default, `getEdgeFunctionsBaseUrl()` automatically resolves to:
+1. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY` in root **`.env`** and run `npm start` (`node server/index.js`). Verify `GET /api/health` shows `ok: true` and `configCheck.readyForAuth: true`.
+2. For Edge Function standalone mode, `getEdgeFunctionsBaseUrl()` automatically resolves to:
    `https://<project-ref>.supabase.co/functions/v1`
-3. If testing against a local `supabase functions serve` instance, you may temporarily set `EDGE_FUNCTIONS_URL` in `js/supabase-config.js` (or `localStorage.setItem('accountify_edge_functions_url_v1', 'http://127.0.0.1:54321/functions/v1')`).
+3. If testing against a local `supabase functions serve` instance, you may temporarily set `EDGE_FUNCTIONS_URL` in [`js/supabase-config.js`](js/supabase-config.js) (or `localStorage.setItem('accountify_edge_functions_url_v1', 'http://127.0.0.1:54321/functions/v1')`).
 
 ---
 

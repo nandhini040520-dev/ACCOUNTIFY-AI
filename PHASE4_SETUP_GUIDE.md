@@ -90,17 +90,6 @@ supabase functions deploy ai-practice-evaluator
 
 ## 5. Connecting Frontend to Supabase
 
-Update `js/supabase-config.js` (or `localStorage` overrides during testing — safe because it only holds the public URL and **publishable anon key**, never `service_role` or `GEMINI_API_KEY`):
+> **Current Centralized Architecture:** For local development and Node hosting, configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in root **`.env`** (see [`BACKEND_AND_DEPLOYMENT_GUIDE.md`](BACKEND_AND_DEPLOYMENT_GUIDE.md)) and run `npm start` (`node server/index.js`) so the browser loads config automatically from `GET /api/config/public` (`js/supabase-config.js` does not read legacy `window.ACCOUNTIFY_*` globals).
 
-```javascript
-window.ACCOUNTIFY_SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
-window.ACCOUNTIFY_SUPABASE_PUBLISHABLE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_ANON_KEY';
-```
-
-Then serve the static frontend locally:
-
-```bash
-python -m http.server 8080
-```
-
-Open `http://localhost:8080/index.html`.
+For pure static hosting without the Express backend only, set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` directly in [`js/supabase-config.js`](js/supabase-config.js).

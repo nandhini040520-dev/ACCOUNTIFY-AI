@@ -85,7 +85,7 @@ import {
           <div style="display:flex; align-items:flex-end; gap:10px; height:170px; padding:12px 6px; border-bottom:1px solid var(--border-subtle); overflow-x:auto;">
             ${analytics.trend.map((t) => {
               const h = Math.max(12, Math.min(100, Number(t.percentage || 0)));
-              const color = t.percentage >= 75 ? '#10b981' : t.percentage >= 50 ? '#3b82f6' : '#f59e0b';
+              const color = t.percentage >= 75 ? 'var(--success)' : t.percentage >= 50 ? 'var(--accent-primary)' : 'var(--warning)';
               return `
                 <div style="display:flex; flex-direction:column; align-items:center; min-width:56px; flex:1;">
                   <span style="font-size:11px; font-weight:700; margin-bottom:4px;">${t.percentage}%</span>
@@ -130,7 +130,7 @@ import {
     const recEl = document.getElementById('analyticsRecommendations');
     if (recEl) {
       recEl.innerHTML = analytics.recommendations.map((r) => `
-        <div style="padding:12px; border-radius:10px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.22); margin-bottom:10px;">
+        <div style="padding:12px; border-radius:10px; background:var(--accent-soft); border:1px solid var(--border-accent); margin-bottom:10px;">
           <p style="font-size:13.5px; margin-bottom:8px;">${ui.escapeHtml(lang === 'ta' ? r.messageTa : r.messageEn)}</p>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <a href="mock-tests.html?subject=${encodeURIComponent(r.subjectId)}&unit=${r.unitNumber}" class="btn btn-secondary btn-sm">Practice Unit Mock</a>

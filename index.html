@@ -84,20 +84,21 @@
 
   <main>
     <!-- Hero Section -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="fade-in">
+    <section class="hero hero-luxury-backdrop">
+      <div class="container hero-login-split">
+        <!-- Left 58%: Editorial Hero + Four Feature Cards -->
+        <div class="hero-left-col fade-in">
           <div class="hero-eyebrow">
             <span class="badge badge-blue">
               <span class="pulse-dot"></span>
               Built for College Commerce Students (1st–Final Year)
             </span>
           </div>
-          <h1 class="hero-title text-gradient">
-            Master Every Accountancy Subject with Clarity.
+          <h1 class="hero-title">
+            Master Every <span class="text-gradient">Accountancy Subject</span> with Clarity.
           </h1>
           <p class="hero-tagline">
-            "Learn Accounting. Practice Accounting. Master Finance."
+            "Learn Accounting. Practice Accounting. Master Finance." &bull; தமிழ் + English
           </p>
           <p class="hero-description">
             Built for <strong>11th &amp; 12th School Students</strong>, <strong>College Commerce Students (B.Com, BBA, B.Com CA, M.Com)</strong>, and <strong>Accounting Professionals</strong>. Study bilingual notes, master formulas, watch English &amp; தமிழ் videos, practice in the 10-tool Accounting Lab, and write timed mock exams.
@@ -105,7 +106,7 @@
 
           <div class="hero-cta-group">
             <a href="register.html" class="btn btn-primary btn-lg">
-              <span>Get Started</span>
+              <span>Start Studying Free</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
                 <polyline points="12 5 19 12 12 19"></polyline>
@@ -114,12 +115,153 @@
             <a href="#features" class="btn btn-secondary btn-lg">
               <span>Explore Features</span>
             </a>
-            <a href="tutor.html" class="btn btn-ghost btn-lg">
-              <span>Preview AI Tutor</span>
+            <a href="#sample-preview" class="btn btn-ghost btn-lg">
+              <span>Sample Ledger Output</span>
             </a>
           </div>
 
-          <div class="hero-highlights">
+          <!-- Four Signature Feature Cards -->
+          <div class="hero-four-features" aria-label="Core Platform Highlights">
+            <a href="tutor.html" class="luxury-feature-tile">
+              <div class="luxury-feature-head">
+                <span class="luxury-feature-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </span>
+                <span class="luxury-feature-title">Bilingual AI Tutor</span>
+              </div>
+              <p class="luxury-feature-copy">Step-by-step journal reasoning &amp; worked accounts in English and தமிழ்.</p>
+            </a>
+
+            <a href="accounting-lab.html" class="luxury-feature-tile">
+              <div class="luxury-feature-head">
+                <span class="luxury-feature-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="8" y1="11" x2="8" y2="11"></line><line x1="12" y1="11" x2="12" y2="11"></line><line x1="16" y1="11" x2="16" y2="11"></line></svg>
+                </span>
+                <span class="luxury-feature-title">10-Tool Accounting Lab</span>
+              </div>
+              <p class="luxury-feature-copy">Journal, Ledger T-accounts, Trial Balance, BRS, Final Accounts &amp; Ratio calculators.</p>
+            </a>
+
+            <a href="exam-preparation.html" class="luxury-feature-tile">
+              <div class="luxury-feature-head">
+                <span class="luxury-feature-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                </span>
+                <span class="luxury-feature-title">Smart Exam Preparation</span>
+              </div>
+              <p class="luxury-feature-copy">Unit-wise 2/5/10/16-mark banks, university syllabi &amp; timed mock exams.</p>
+            </a>
+
+            <a href="notes.html" class="luxury-feature-tile">
+              <div class="luxury-feature-head">
+                <span class="luxury-feature-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                </span>
+                <span class="luxury-feature-title">Smart Notes &amp; Formulas</span>
+              </div>
+              <p class="luxury-feature-copy">Chapter notes, accounting formulas, bilingual PDFs &amp; recommended reference books.</p>
+            </a>
+          </div>
+        </div>
+
+        <!-- Right 42%: Student Login Card + Guest Tools -->
+        <aside class="luxury-login-card fade-in" aria-label="Student Portal Sign In">
+          <div style="margin-bottom:16px;">
+            <span class="badge badge-amber" style="margin-bottom:8px;">Student Portal</span>
+            <h2 style="font-size:24px; line-height:1.2; margin-bottom:4px;">Sign In to Your Study Desk</h2>
+            <p class="text-muted" style="font-size:13.5px; font-family:var(--font-serif);">
+              Resume saved lessons, mock test history, notes &amp; exam analytics.
+            </p>
+          </div>
+
+          <div id="landingActiveSessionCta" class="hidden" style="margin-bottom:14px;">
+            <a href="dashboard.html" class="btn btn-primary btn-block">Continue to Student Dashboard →</a>
+          </div>
+
+          <div id="loginFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+
+          <div style="margin-bottom:10px;">
+            <button type="button" id="resendConfirmBtn" class="btn btn-secondary btn-sm btn-block hidden">
+              Resend Verification Email
+            </button>
+          </div>
+
+          <form id="loginForm" data-no-autoredirect="true" novalidate>
+            <div class="form-group">
+              <label for="loginEmail" class="form-label">Student Email</label>
+              <input
+                type="email"
+                id="loginEmail"
+                name="email"
+                class="form-control"
+                placeholder="student@college.edu"
+                autocomplete="email"
+                required
+              >
+              <div id="loginEmailError" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="loginPassword" class="form-label">Password</label>
+              <div class="input-wrap">
+                <input
+                  type="password"
+                  id="loginPassword"
+                  name="password"
+                  class="form-control input-with-action"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                >
+                <button
+                  type="button"
+                  class="password-toggle"
+                  data-toggle-password="loginPassword"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                ></button>
+              </div>
+              <div id="loginPasswordError" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="form-row-between">
+              <label class="checkbox-label">
+                <input type="checkbox" id="rememberMe" name="rememberMe">
+                <span>Remember me</span>
+              </label>
+              <a href="forgot-password.html" id="forgotPasswordLink" class="text-link">Forgot password?</a>
+            </div>
+
+            <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block btn-lg">Sign In</button>
+          </form>
+
+          <div class="auth-footer" style="margin-top:16px; padding-top:14px;">
+            <div>
+              New student? <a href="register.html" class="text-link">Create Student Account</a> &bull;
+              <a href="admin-login.html" class="text-link">Admin Login</a>
+            </div>
+            <div style="margin-top:10px; font-size:12px; color:var(--text-dim);">Guest Tools (Open Access Preview)</div>
+            <div class="guest-tools-pill-row">
+              <a href="accounting-lab.html" class="guest-tool-pill">Accounting Lab</a>
+              <a href="formulas.html" class="guest-tool-pill">Formulas</a>
+              <a href="notes.html" class="guest-tool-pill">Notes</a>
+              <a href="books.html" class="guest-tool-pill">Books</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Preserved Live Sample Preview Section -->
+    <section id="sample-preview" class="section" aria-label="Sample AI Accounting Solution">
+      <div class="container hero-grid">
+        <div>
+          <span class="badge badge-green" style="margin-bottom:12px;">Live Solution Architecture</span>
+          <h2 class="section-title">Structured Double-Entry Tables &amp; Tamil Annotations</h2>
+          <p class="section-subtitle" style="margin-bottom:22px;">
+            Every solution balances debits against credits explicitly, checks trade vs. cash discounts accurately, and accompanies formal English working notes with clear தமிழ் explanations.
+          </p>
+          <div class="hero-highlights" style="border-top:none; margin-top:0; padding-top:0;">
             <div class="hero-stat">
               <strong>3 Learner Tracks</strong>
               <span>School • College • Professionals</span>
@@ -412,6 +554,7 @@
   <script src="js/library-data.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/main.js"></script>
+  <script type="module" src="js/auth.js"></script>
   <script>
     (function () {
       const { getIcon, escapeHtml, initPublicNavbar } = window.AccountifyUI;

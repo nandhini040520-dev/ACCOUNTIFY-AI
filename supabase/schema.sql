@@ -46,6 +46,15 @@ END $$;
 
 COMMENT ON TABLE public.profiles IS 'Authenticated Accountify AI student/admin profiles synced 1:1 with auth.users.';
 
+CREATE TABLE IF NOT EXISTS public.user_roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+  assigned_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 2. Shared Timestamp & Security Helper Functions
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS TRIGGER
@@ -67,10 +76,11 @@ SET search_path = public
 AS $$
   SELECT EXISTS (
     SELECT 1
-    FROM public.profiles
-    WHERE id = auth.uid()
-      AND role = 'admin'
-      AND COALESCE(account_status, 'active') = 'active'
+    FROM public.profiles p
+    LEFT JOIN public.user_roles ur ON ur.user_id = p.id
+    WHERE p.id = auth.uid()
+      AND COALESCE(p.account_status, 'active') = 'active'
+      AND (p.role = 'admin' OR ur.role = 'admin')
   );
 $$;
 
@@ -178,9 +188,33 @@ BEGIN
   )
   ON CONFLICT (id) DO NOTHING;
 
+  INSERT INTO public.user_roles (user_id, role)
+  VALUES (NEW.id, 'student')
+  ON CONFLICT (user_id) DO NOTHING;
+
   RETURN NEW;
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.sync_profile_to_user_roles()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.user_roles (user_id, role)
+  VALUES (NEW.id, CASE WHEN NEW.role = 'admin' THEN 'admin' ELSE 'student' END)
+  ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, updated_at = NOW();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_profiles_sync_user_roles ON public.profiles;
+CREATE TRIGGER trg_profiles_sync_user_roles
+  AFTER INSERT OR UPDATE OF role ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_profile_to_user_roles();
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
@@ -699,6 +733,62 @@ CREATE TABLE IF NOT EXISTS public.practice_questions (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.marking_schemes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  practice_question_id UUID REFERENCES public.practice_questions(id) ON DELETE CASCADE,
+  exam_question_id UUID REFERENCES public.exam_questions(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  max_marks NUMERIC NOT NULL DEFAULT 10,
+  steps_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.practice_answers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  attempt_id UUID REFERENCES public.practice_attempts(id) ON DELETE CASCADE,
+  question_id UUID REFERENCES public.practice_questions(id) ON DELETE SET NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  answer_text TEXT NOT NULL DEFAULT '',
+  working_notes_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.answer_evaluations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  attempt_id UUID REFERENCES public.practice_attempts(id) ON DELETE CASCADE,
+  practice_answer_id UUID REFERENCES public.practice_answers(id) ON DELETE SET NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  max_marks NUMERIC NOT NULL DEFAULT 10,
+  awarded_marks NUMERIC NOT NULL DEFAULT 0,
+  is_estimated BOOLEAN NOT NULL DEFAULT TRUE,
+  rubric_breakdown_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  feedback_en TEXT NOT NULL DEFAULT '',
+  feedback_ta TEXT NOT NULL DEFAULT '',
+  evaluator_provider TEXT NOT NULL DEFAULT 'gemini',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.student_performance (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL DEFAULT 'overall',
+  total_practice_attempts INT NOT NULL DEFAULT 0,
+  total_exam_attempts INT NOT NULL DEFAULT 0,
+  avg_practice_percentage NUMERIC NOT NULL DEFAULT 0,
+  avg_exam_percentage NUMERIC NOT NULL DEFAULT 0,
+  highest_exam_percentage NUMERIC NOT NULL DEFAULT 0,
+  weak_units_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  strong_units_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, subject_id)
+);
+
 -- ============================================================================
 -- 5. Student Activity, Progress, Practice, Accounting Lab, AI & Analytics Tables
 -- ============================================================================
@@ -862,10 +952,16 @@ CREATE TABLE IF NOT EXISTS public.admin_activity (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Compatibility Views (preserves canonical aliases without duplicating tables)
-CREATE OR REPLACE VIEW public.subjects AS SELECT * FROM public.learning_subjects;
-CREATE OR REPLACE VIEW public.youtube_videos AS SELECT * FROM public.videos;
-CREATE OR REPLACE VIEW public.test_results AS SELECT * FROM public.test_attempts;
+-- Compatibility Views (preserves canonical aliases without duplicating tables or bypassing RLS)
+CREATE OR REPLACE VIEW public.subjects WITH (security_invoker = true) AS SELECT * FROM public.learning_subjects;
+CREATE OR REPLACE VIEW public.youtube_videos WITH (security_invoker = true) AS SELECT * FROM public.videos;
+CREATE OR REPLACE VIEW public.test_results WITH (security_invoker = true) AS SELECT * FROM public.test_attempts;
+CREATE OR REPLACE VIEW public.books WITH (security_invoker = true) AS SELECT * FROM public.study_materials WHERE material_kind IN ('book', 'pdf');
+CREATE OR REPLACE VIEW public.question_bank WITH (security_invoker = true) AS SELECT * FROM public.exam_questions;
+CREATE OR REPLACE VIEW public.bookmarks WITH (security_invoker = true) AS SELECT * FROM public.user_bookmarks;
+
+REVOKE ALL ON public.subjects, public.youtube_videos, public.test_results, public.books, public.question_bank, public.bookmarks FROM PUBLIC, anon;
+GRANT SELECT ON public.subjects, public.youtube_videos, public.test_results, public.books, public.question_bank, public.bookmarks TO authenticated;
 
 -- Keep parent AI conversation timestamp updated automatically
 CREATE OR REPLACE FUNCTION public.touch_ai_conversation_updated_at()
@@ -895,7 +991,8 @@ DECLARE
 BEGIN
   FOREACH tbl IN ARRAY ARRAY[
     'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas', 'solved_examples',
-    'videos', 'study_materials', 'mock_tests', 'practice_questions',
+    'videos', 'study_materials', 'mock_tests', 'practice_questions', 'user_roles',
+    'marking_schemes', 'practice_answers', 'answer_evaluations', 'student_performance',
     'exam_subjects', 'exam_syllabus', 'exam_units', 'exam_papers', 'exam_questions',
     'mock_test_attempts', 'mock_test_answers', 'revision_plans', 'revision_progress',
     'student_progress', 'accounting_lab_runs', 'subscriptions', 'ai_conversations'
@@ -936,6 +1033,11 @@ CREATE INDEX IF NOT EXISTS idx_mock_test_attempts_subject ON public.mock_test_at
 CREATE INDEX IF NOT EXISTS idx_mock_test_answers_attempt ON public.mock_test_answers (attempt_id, unit_number);
 CREATE INDEX IF NOT EXISTS idx_revision_plans_user ON public.revision_plans (user_id, exam_date);
 CREATE INDEX IF NOT EXISTS idx_revision_progress_plan ON public.revision_progress (plan_id, unit_number);
+CREATE INDEX IF NOT EXISTS idx_user_roles_user ON public.user_roles (user_id, role);
+CREATE INDEX IF NOT EXISTS idx_marking_schemes_pq ON public.marking_schemes (practice_question_id, exam_question_id);
+CREATE INDEX IF NOT EXISTS idx_practice_answers_user ON public.practice_answers (user_id, attempt_id);
+CREATE INDEX IF NOT EXISTS idx_answer_evaluations_user ON public.answer_evaluations (user_id, attempt_id);
+CREATE INDEX IF NOT EXISTS idx_student_performance_user ON public.student_performance (user_id, subject_id);
 
 -- ============================================================================
 -- 7. Row Level Security (RLS) Policies & Grants
@@ -949,7 +1051,7 @@ BEGIN
   FOREACH tbl IN ARRAY ARRAY[
     'learning_subjects', 'chapters', 'lessons', 'notes', 'formulas',
     'solved_examples', 'videos', 'study_materials', 'mock_tests', 'practice_questions',
-    'exam_subjects', 'exam_syllabus', 'exam_units', 'exam_papers'
+    'exam_subjects', 'exam_syllabus', 'exam_units', 'exam_papers', 'marking_schemes'
   ]
   LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
@@ -1039,7 +1141,7 @@ DO $$
 DECLARE
   tbl TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY['video_progress', 'test_attempts', 'practice_attempts', 'mock_test_attempts', 'mock_test_answers']
+  FOREACH tbl IN ARRAY ARRAY['video_progress', 'test_attempts', 'practice_attempts', 'mock_test_attempts', 'mock_test_answers', 'practice_answers', 'answer_evaluations', 'student_performance']
   LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon;', tbl);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated;', tbl);
@@ -1199,7 +1301,8 @@ VALUES
   ('notes', 'notes', FALSE, 15728640, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'text/plain']),
   ('images', 'images', FALSE, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp']),
   ('documents', 'documents', FALSE, 15728640, ARRAY['application/pdf', 'text/plain', 'text/csv']),
-  ('exam-papers', 'exam-papers', FALSE, 15728640, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+  ('exam-papers', 'exam-papers', FALSE, 15728640, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
+  ('student-documents', 'student-documents', FALSE, 10485760, ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'text/plain'])
 ON CONFLICT (id) DO UPDATE SET
   public = EXCLUDED.public,
   file_size_limit = EXCLUDED.file_size_limit,
@@ -1287,6 +1390,34 @@ DROP POLICY IF EXISTS "Authenticated users read exam papers storage" ON storage.
 CREATE POLICY "Authenticated users read exam papers storage"
   ON storage.objects FOR SELECT TO authenticated
   USING (bucket_id = 'exam-papers');
+
+DROP POLICY IF EXISTS "Users manage own student documents" ON storage.objects;
+CREATE POLICY "Users manage own student documents"
+  ON storage.objects FOR ALL TO authenticated
+  USING (
+    bucket_id = 'student-documents'
+    AND (public.is_admin() OR (storage.foldername(name))[1] = auth.uid()::text)
+  )
+  WITH CHECK (
+    bucket_id = 'student-documents'
+    AND (public.is_admin() OR (storage.foldername(name))[1] = auth.uid()::text)
+  );
+
+-- Protected `user_roles` RLS: read own role only; admin writes strictly
+REVOKE ALL ON public.user_roles FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles TO authenticated;
+ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users read own role or admin" ON public.user_roles;
+CREATE POLICY "Users read own role or admin"
+  ON public.user_roles FOR SELECT TO authenticated
+  USING (auth.uid() = user_id OR public.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage user_roles" ON public.user_roles;
+CREATE POLICY "Admins manage user_roles"
+  ON public.user_roles FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
 
 -- ============================================================================
 -- 10. Supabase Realtime Publication (Safe Idempotent Registration)

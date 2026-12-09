@@ -171,7 +171,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
       if (studentAnswerInput) studentAnswerInput.value = '';
       lastReport = null;
       resultArea.innerHTML =
-        '<div style="padding:30px 18px; border-radius:10px; background:rgba(5,9,20,0.55); border:1px solid var(--border-subtle); text-align:center;"><p class="text-secondary" style="font-size:14px;">Cleared. Enter a question and student solution to inspect.</p></div>';
+        '<div style="padding:30px 18px; border-radius:10px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); text-align:center;"><p class="text-secondary" style="font-size:14px;">Cleared. Enter a question and student solution to inspect.</p></div>';
     });
   }
 

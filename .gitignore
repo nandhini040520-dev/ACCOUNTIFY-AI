@@ -2,7 +2,7 @@
 .env
 .env.*
 !.env.example
-js/supabase-config.local.js
+.vercel/
 *.pem
 *.key
 *.p12

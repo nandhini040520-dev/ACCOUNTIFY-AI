@@ -234,7 +234,7 @@ function initNotesLibrary() {
     if (locked) {
       drawerBody.innerHTML = `
         <div class="premium-lock-box">
-          <div style="display:flex; align-items:center; gap:8px; color:#fbbf24; font-weight:700;">
+          <div style="display:flex; align-items:center; gap:8px; color:var(--warning); font-weight:700;">
             ${ui.getIcon('crown')}
             <span>Premium Study Material</span>
           </div>
@@ -257,8 +257,8 @@ function initNotesLibrary() {
           <pre style="white-space:pre-wrap; font-family:var(--font-sans); font-size:13.5px; margin:0; line-height:1.65;">${ui.escapeHtml(note.content_en || 'No English text provided.')}</pre>
         </div>
 
-        <div class="card" style="padding:16px; border-color:rgba(16,185,129,0.28);">
-          <h3 style="font-size:13px; text-transform:uppercase; color:#34d399; margin-bottom:8px;">தமிழ் விளக்கம் (Tamil Explanation)</h3>
+        <div class="card" style="padding:16px; border-color:var(--border-subtle);">
+          <h3 style="font-size:13px; text-transform:uppercase; color:var(--text-accent-ta); margin-bottom:8px;">தமிழ் விளக்கம் (Tamil Explanation)</h3>
           <pre style="white-space:pre-wrap; font-family:var(--font-sans); font-size:13.5px; margin:0; line-height:1.7;">${ui.escapeHtml(note.content_ta || 'தமிழ் விளக்கம் விரைவில் சேர்க்கப்படும்.')}</pre>
         </div>
       `;

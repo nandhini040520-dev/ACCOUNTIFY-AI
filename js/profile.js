@@ -3,7 +3,12 @@
  * All queries rely on Supabase Row Level Security (auth.uid() = id).
  */
 
-import { getSupabaseClient, isSupabaseConfigured, getConfigurationError } from './supabase-config.js';
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  isBackendServerAvailable,
+  getConfigurationError
+} from './supabase-config.js';
 
 const BASE_PROFILE_COLUMNS =
   'id, full_name, college_name, degree, academic_year, learner_category, preferred_language, role, subscription_tier, subscription_status, created_at, updated_at';
@@ -15,7 +20,7 @@ const EXTENDED_PROFILE_COLUMNS =
  * Fetches the authenticated student's own profile row from public.profiles.
  * Never queries or exposes another student's profile.
  */
-export async function fetchOwnProfile(user) {
+export async function fetchOwnProfile(user, session = null) {
   if (!user || !user.id) return null;
   const supabase = getSupabaseClient();
   const meta = user.user_metadata || {};
@@ -41,6 +46,31 @@ export async function fetchOwnProfile(user) {
     profileMissingInDb: true
   };
 
+  if (isBackendServerAvailable() && session && session.access_token && typeof fetch === 'function') {
+    try {
+      const res = await fetch('/api/student/profile', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json && json.ok && json.profile) {
+          const p = json.profile;
+          return {
+            ...fallbackProfile,
+            ...p,
+            email: user.email || p.email || '',
+            full_name: p.full_name || fallbackProfile.full_name,
+            role: json.role === 'admin' || p.role === 'admin' ? 'admin' : (json.role || p.role || 'student'),
+            profileMissingInDb: false
+          };
+        }
+      }
+    } catch (_) {
+      // Fallback cleanly to direct Supabase RLS lookup below
+    }
+  }
+
   if (!supabase) return fallbackProfile;
 
   let { data, error } = await supabase
@@ -60,8 +90,27 @@ export async function fetchOwnProfile(user) {
     error = retry.error;
   }
 
+  let resolvedRole = (data && data.role) || 'student';
+  if (resolvedRole !== 'admin') {
+    try {
+      const { data: roleRow } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (roleRow && roleRow.role) {
+        resolvedRole = roleRow.role;
+      }
+    } catch (_) {
+      // Non-blocking if user_roles migration has not been applied yet
+    }
+  }
+
   if (error || !data) {
-    return fallbackProfile;
+    return {
+      ...fallbackProfile,
+      role: resolvedRole
+    };
   }
 
   return {
@@ -75,7 +124,7 @@ export async function fetchOwnProfile(user) {
     current_semester: data.current_semester !== undefined ? (data.current_semester || '') : fallbackProfile.current_semester,
     learner_category: data.learner_category || 'college',
     preferred_language: data.preferred_language || 'en',
-    role: data.role || 'student',
+    role: resolvedRole,
     subscription_tier: data.subscription_tier || 'free',
     subscription_status: data.subscription_status || 'inactive',
     account_status: data.account_status || 'active',
@@ -108,6 +157,30 @@ export async function updateOwnProfile(userId, updates) {
   if (updates.current_semester !== undefined) payload.current_semester = String(updates.current_semester || '').trim();
   if (updates.learner_category !== undefined) payload.learner_category = String(updates.learner_category || 'college').trim();
   if (updates.preferred_language !== undefined) payload.preferred_language = updates.preferred_language === 'ta' ? 'ta' : 'en';
+
+  if (isBackendServerAvailable()) {
+    try {
+      const sess = await supabase.auth.getSession();
+      const token = sess && sess.data && sess.data.session && sess.data.session.access_token;
+      if (token) {
+        const res = await fetch('/api/student/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok) {
+          return { data: json.profile, error: null };
+        }
+        return { data: null, error: new Error((json && json.error && json.error.message) || 'Profile update failed.') };
+      }
+    } catch (_) {
+      // Fallback to direct RLS update below if network route unavailable
+    }
+  }
 
   const res = await supabase
     .from('profiles')

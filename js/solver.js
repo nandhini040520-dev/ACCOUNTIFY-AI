@@ -203,7 +203,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
       if (followupLink) followupLink.classList.add('hidden');
       lastSolution = null;
       resultArea.innerHTML =
-        '<div style="padding:28px 18px; border-radius:10px; background:rgba(5,9,20,0.55); border:1px solid var(--border-subtle); text-align:center;"><p class="text-secondary" style="font-size:14px;">Form cleared. Enter a new accounting problem to solve.</p></div>';
+        '<div style="padding:28px 18px; border-radius:10px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); text-align:center;"><p class="text-secondary" style="font-size:14px;">Form cleared. Enter a new accounting problem to solve.</p></div>';
     });
   }
 

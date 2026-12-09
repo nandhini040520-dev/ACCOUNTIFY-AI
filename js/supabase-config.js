@@ -1,36 +1,200 @@
 /**
- * Accountify AI — Supabase Client Configuration (Phase 2)
- * Uses official @supabase/supabase-js v2 via ES Modules.
+ * Accountify AI — Centralized Supabase Client Configuration
+ * Automatically fetches public SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY
+ * from the centralized backend endpoint `/api/config/public` (configured in server `.env`),
+ * or reads static public constants when hosted purely statically.
+ * Loads `@supabase/supabase-js` dynamically (local `/vendor/supabase-js.min.js` first, CDN fallback)
+ * so auth form listeners never stall or break on module import.
  *
  * SECURITY:
- * - Only configure your public SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (anon/publishable key).
- * - NEVER put your Supabase service_role key, secret key, or database password in frontend code.
+ * - Only public SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY exist in browser memory.
+ * - NEVER put private service role tokens, AI secret keys, or passwords in frontend JS.
  */
 
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const CDN_SUPABASE_ESM_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const LOCAL_SUPABASE_UMD_URL = '/vendor/supabase-js.min.js';
+
+let cachedCreateClient = null;
+let sdkLoadPromise = null;
+
+function resolveGlobalCreateClient() {
+  if (typeof globalThis !== 'undefined' && globalThis.supabase && typeof globalThis.supabase.createClient === 'function') {
+    return globalThis.supabase.createClient;
+  }
+  if (typeof cachedCreateClient === 'function') return cachedCreateClient;
+  return null;
+}
+
+function loadClassicScript(src, timeoutMs = 4500) {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined') {
+      resolve(false);
+      return;
+    }
+    const existing = document.querySelector(`script[data-supabase-sdk="local"]`);
+    if (existing) {
+      if (resolveGlobalCreateClient()) {
+        resolve(true);
+        return;
+      }
+      existing.addEventListener('load', () => resolve(Boolean(resolveGlobalCreateClient())), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.dataset.supabaseSdk = 'local';
+
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    script.addEventListener('load', () => finish(Boolean(resolveGlobalCreateClient())), { once: true });
+    script.addEventListener('error', () => finish(false), { once: true });
+    (document.head || document.documentElement).appendChild(script);
+  });
+}
+
+export async function ensureSupabaseSdkLoaded() {
+  const existing = resolveGlobalCreateClient();
+  if (existing) return existing;
+  if (sdkLoadPromise) return sdkLoadPromise;
+
+  sdkLoadPromise = (async () => {
+    if (typeof window === 'undefined') return null;
+
+    // 1. Prefer locally hosted UMD bundle from Express server (`/vendor/supabase-js.min.js`)
+    if (window.location && /^https?:$/i.test(window.location.protocol)) {
+      const loadedLocal = await loadClassicScript(LOCAL_SUPABASE_UMD_URL, 4500);
+      if (loadedLocal && resolveGlobalCreateClient()) {
+        return resolveGlobalCreateClient();
+      }
+    }
+
+    // 2. Fallback to ESM CDN for static hosting without Express server
+    try {
+      const mod = await Promise.race([
+        import(CDN_SUPABASE_ESM_URL),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Supabase SDK CDN load timeout')), 6000))
+      ]);
+      if (mod && typeof mod.createClient === 'function') {
+        cachedCreateClient = mod.createClient;
+        return cachedCreateClient;
+      }
+    } catch (_) {
+      // Handled gracefully by callers / backend `/api/auth/*` endpoints
+    }
+    return resolveGlobalCreateClient();
+  })();
+
+  return sdkLoadPromise;
+}
 
 export const SUPABASE_URL = 'YOUR_SUPABASE_URL';
 export const SUPABASE_PUBLISHABLE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_KEY';
+export const EDGE_FUNCTIONS_URL = 'YOUR_EDGE_FUNCTIONS_URL';
 
 export const REMEMBER_EMAIL_STORAGE_KEY = 'accountify_remembered_email_v1';
 export const LEGACY_PREVIEW_STORAGE_KEY = 'accountify_preview_profile_v1';
-export const RUNTIME_CONFIG_STORAGE_KEY = 'accountify_supabase_runtime_v1';
-export const EDGE_FUNCTIONS_URL = 'YOUR_EDGE_FUNCTIONS_URL';
 export const RUNTIME_EDGE_URL_STORAGE_KEY = 'accountify_edge_functions_url_v1';
 
 let supabaseInstance = null;
 let lastInstanceSignature = '';
+let serverPublicConfig = null;
+let bootstrapPromise = null;
+let backendAvailable = false;
+let backendStatusInfo = {
+  checked: false,
+  healthy: false,
+  schemaReady: false,
+  missingKeys: [],
+  message: ''
+};
 
 function isValidSupabaseTuple(url, key) {
   const cleanUrl = String(url || '').trim();
   const cleanKey = String(key || '').trim();
   if (!cleanUrl || !cleanKey) return false;
-  if (cleanUrl.includes('YOUR_SUPABASE') || cleanKey.includes('YOUR_SUPABASE')) return false;
-  return /^https?:\/\/.+/.test(cleanUrl) && cleanKey.length >= 20;
+  if (/your[-_]?(project|supabase|publishable|anon|api)|placeholder/i.test(`${cleanUrl} ${cleanKey}`)) {
+    return false;
+  }
+  return /^https?:\/\/.+/.test(cleanUrl) && cleanKey.length >= 25;
 }
 
 /**
- * Resolves Supabase credentials from file constants first, then optional browser runtime config.
+ * Fetches centralized configuration and startup health from `/api/config/public`.
+ * Safe to call repeatedly; caches bootstrap attempt once per session.
+ */
+export async function ensureSupabaseInitialized(forceRefresh = false) {
+  if (!forceRefresh && bootstrapPromise) {
+    return bootstrapPromise;
+  }
+
+  bootstrapPromise = (async () => {
+    const sdkPromise = ensureSupabaseSdkLoaded().catch(() => null);
+    try {
+      if (typeof fetch !== 'function' || typeof window === 'undefined') {
+        await sdkPromise;
+        return getActiveSupabaseConfig();
+      }
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 7000) : null;
+      try {
+        const res = await fetch('/api/config/public', {
+          cache: 'no-store',
+          signal: controller ? controller.signal : undefined
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json && json.ok) {
+            backendAvailable = true;
+            backendStatusInfo = {
+              checked: true,
+              healthy: Boolean(json.backendHealthy),
+              schemaReady: Boolean(json.schemaReady),
+              missingKeys: Array.isArray(json.missingKeys) ? json.missingKeys : [],
+              message: String(json.healthMessage || '')
+            };
+            if (json.configured && isValidSupabaseTuple(json.supabaseUrl, json.supabasePublishableKey)) {
+              serverPublicConfig = {
+                url: String(json.supabaseUrl).trim(),
+                key: String(json.supabasePublishableKey).trim()
+              };
+            } else {
+              serverPublicConfig = null;
+            }
+          }
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } catch (_) {
+      backendAvailable = false;
+    }
+    await sdkPromise;
+    return getActiveSupabaseConfig();
+  })();
+
+  return bootstrapPromise;
+}
+
+export function isBackendServerAvailable() {
+  return backendAvailable;
+}
+
+export function getBackendHealthStatus() {
+  return backendStatusInfo;
+}
+
+/**
+ * Resolves public Supabase credentials from static constants or centralized backend config.
  */
 export function getActiveSupabaseConfig() {
   if (isValidSupabaseTuple(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)) {
@@ -41,78 +205,56 @@ export function getActiveSupabaseConfig() {
     };
   }
 
-  try {
-    const raw = localStorage.getItem(RUNTIME_CONFIG_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && isValidSupabaseTuple(parsed.url, parsed.key)) {
-        return {
-          url: String(parsed.url).trim(),
-          key: String(parsed.key).trim(),
-          source: 'runtime'
-        };
-      }
-    }
-  } catch (_) {
-    // Ignore storage errors
+  if (serverPublicConfig && isValidSupabaseTuple(serverPublicConfig.url, serverPublicConfig.key)) {
+    return {
+      url: serverPublicConfig.url,
+      key: serverPublicConfig.key,
+      source: 'server'
+    };
   }
 
   return { url: '', key: '', source: 'none' };
 }
 
-/**
- * Checks whether valid non-placeholder Supabase credentials are configured.
- */
 export function isSupabaseConfigured() {
   return getActiveSupabaseConfig().source !== 'none';
 }
 
-/**
- * Saves public Supabase URL and Publishable Key in browser storage for quick setup.
- */
-export function saveRuntimeSupabaseConfig(url, key) {
-  if (!isValidSupabaseTuple(url, key)) {
-    return { ok: false, error: 'Enter a valid https://... Supabase Project URL and Publishable/Anon Key.' };
-  }
-  try {
-    localStorage.setItem(RUNTIME_CONFIG_STORAGE_KEY, JSON.stringify({
-      url: String(url).trim(),
-      key: String(key).trim()
-    }));
-    supabaseInstance = null;
-    lastInstanceSignature = '';
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: (err && err.message) || 'Could not save config in browser storage.' };
-  }
-}
-
-export function clearRuntimeSupabaseConfig() {
-  try {
-    localStorage.removeItem(RUNTIME_CONFIG_STORAGE_KEY);
-  } catch (_) {
-    // Ignore storage error
-  }
-  supabaseInstance = null;
-  lastInstanceSignature = '';
-}
-
-/**
- * Returns a helpful setup message when Supabase placeholders have not been configured.
- */
 export function getConfigurationError() {
-  return 'Supabase is not configured yet. Enter your SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY below (or in js/supabase-config.js) to enable student login & database sync.';
+  if (backendStatusInfo.checked && backendStatusInfo.message) {
+    const missing = Array.isArray(backendStatusInfo.missingKeys) && backendStatusInfo.missingKeys.length
+      ? ` Missing keys: ${backendStatusInfo.missingKeys.join(', ')}.`
+      : '';
+    return `Service Unavailable: ${backendStatusInfo.message}${missing}`;
+  }
+  return 'Authentication service is temporarily unavailable. Administrator configuration in server environment (.env) is required.';
 }
 
 /**
- * Returns the shared Supabase client instance, or null if not yet configured.
+ * Returns non-sensitive boolean status flags for frontend diagnostics.
+ */
+export function getSafeFrontendConfigStatus() {
+  const cfg = getActiveSupabaseConfig();
+  return {
+    configured: cfg.source !== 'none',
+    source: cfg.source,
+    backendAvailable,
+    sdkLoaded: Boolean(resolveGlobalCreateClient()),
+    missingKeys: Array.isArray(backendStatusInfo.missingKeys) ? [...backendStatusInfo.missingKeys] : []
+  };
+}
+
+/**
+ * Returns the shared Supabase client instance, or null if not configured.
  */
 export function getSupabaseClient() {
   const cfg = getActiveSupabaseConfig();
   if (cfg.source === 'none') return null;
+  const createClientFn = resolveGlobalCreateClient();
+  if (typeof createClientFn !== 'function') return null;
   const sig = `${cfg.url}|${cfg.key}`;
   if (!supabaseInstance || lastInstanceSignature !== sig) {
-    supabaseInstance = createClient(cfg.url, cfg.key, {
+    supabaseInstance = createClientFn(cfg.url, cfg.key, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -125,61 +267,76 @@ export function getSupabaseClient() {
 }
 
 /**
- * Tests live Supabase Auth connectivity and verifies schema.sql deployment.
+ * Verifies backend & Supabase connectivity at application startup.
  */
 export async function testSupabaseConnection() {
+  await ensureSupabaseInitialized();
+
+  if (backendAvailable && backendStatusInfo.checked) {
+    if (!isSupabaseConfigured() || !backendStatusInfo.healthy) {
+      return {
+        ok: false,
+        schemaMissing: false,
+        message: backendStatusInfo.message || getConfigurationError()
+      };
+    }
+    return {
+      ok: true,
+      schemaMissing: !backendStatusInfo.schemaReady,
+      message: backendStatusInfo.message || 'Connected to backend and Supabase successfully.'
+    };
+  }
+
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { ok: false, message: getConfigurationError() };
   }
+
   try {
     const { error: authErr } = await supabase.auth.getSession();
     if (authErr) {
-      return { ok: false, message: `Auth check failed: ${authErr.message}` };
+      return { ok: false, message: `Authentication check failed: ${authErr.message}` };
     }
 
-    const { error: dbErr } = await supabase
+    const { error: dbErr, status: dbStatus } = await supabase
       .from('learning_subjects')
-      .select('id', { count: 'exact', head: true });
+      .select('id')
+      .limit(1);
 
-    if (dbErr && /does not exist|relation|schema cache/i.test(String(dbErr.message || ''))) {
+    if (
+      dbErr &&
+      (dbStatus === 404 ||
+        dbErr.code === 'PGRST205' ||
+        /does not exist|relation|schema cache|could not find the table/i.test(String(dbErr.message || '')))
+    ) {
       return {
         ok: true,
         schemaMissing: true,
-        message: 'Connected to Supabase Auth, but database tables are missing. Run supabase/schema.sql in your Supabase SQL Editor.'
+        message: 'Connected to Supabase Auth, but core tables are missing. Run supabase/schema.sql.'
       };
     }
 
     return {
       ok: true,
       schemaMissing: false,
-      message: 'Connected to your Supabase Project (Auth + PostgreSQL Database) successfully!'
+      message: 'Connected to Supabase Auth and PostgreSQL Database.'
     };
   } catch (err) {
     return {
       ok: false,
-      message: (err && err.message) || 'Network error contacting Supabase URL.'
+      message: (err && err.message) || 'Network error contacting authentication server.'
     };
   }
 }
 
-/**
- * Clears any legacy Phase 1 preview profile data from localStorage.
- */
 export function clearLocalAccountifyState() {
   try {
     localStorage.removeItem(LEGACY_PREVIEW_STORAGE_KEY);
   } catch (_) {
-    // Ignore restricted storage errors
+    // Ignore storage restrictions
   }
 }
 
-/**
- * Resolves the Supabase Edge Functions base URL:
- * 1) Explicit non-placeholder EDGE_FUNCTIONS_URL constant
- * 2) Optional browser runtime override (e.g. local `supabase functions serve`)
- * 3) Derived automatically from active SUPABASE_URL: <url>/functions/v1
- */
 export function getEdgeFunctionsBaseUrl() {
   const staticEdgeUrl = String(EDGE_FUNCTIONS_URL || '').trim();
   if (/^https?:\/\/.+/.test(staticEdgeUrl) && !staticEdgeUrl.includes('YOUR_')) {

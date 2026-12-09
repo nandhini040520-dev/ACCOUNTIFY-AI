@@ -121,7 +121,7 @@ import { hasPremiumAccess } from './subscription.js';
     const lang = getLang();
     const current = allVideos.find((v) => String(v.id) === String(activeVideoId)) || getFilteredVideos()[0] || allVideos[0];
     if (!current) {
-      playerWrap.innerHTML = '<div style="display:flex; align-items:center; justify-content:center; height:100%; min-height:280px; color:var(--text-secondary);">Select a video lesson to start watching.</div>';
+      playerWrap.innerHTML = '<div class="video-fallback-box"><p class="text-secondary" style="font-size:14px;">Select a video lesson to start watching.</p></div>';
       detailsWrap.innerHTML = '';
       return;
     }
@@ -133,7 +133,7 @@ import { hasPremiumAccess } from './subscription.js';
 
     if (isLocked) {
       playerWrap.innerHTML = `
-        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:300px; text-align:center; padding:24px; background:rgba(15,23,42,0.92);">
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:300px; text-align:center; padding:24px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-md);">
           <span class="badge badge-amber" style="margin-bottom:10px;">Premium Lesson</span>
           <h3 style="font-size:18px; margin-bottom:6px;">Upgrade to unlock this lesson</h3>
           <p class="text-muted" style="font-size:13.5px; max-width:380px; margin-bottom:14px;">All core Tamil and English YouTube accounting lessons are free.</p>
@@ -152,7 +152,7 @@ import { hasPremiumAccess } from './subscription.js';
         </iframe>
       `;
     } else {
-      playerWrap.innerHTML = '<div style="padding:24px;">Invalid YouTube ID. Use the external YouTube link below.</div>';
+      playerWrap.innerHTML = '<div class="video-fallback-box"><p class="text-secondary" style="font-size:14px;">Unable to load embed preview. Use the Open on YouTube link below.</p></div>';
     }
 
     const title = lang === 'ta' && current.title_ta ? current.title_ta : (current.title_en || current.title || '');
@@ -245,9 +245,9 @@ import { hasPremiumAccess } from './subscription.js';
 
       return `
         <article class="card" style="padding:0; overflow:hidden; display:flex; flex-direction:column;">
-          <div style="position:relative; aspect-ratio:16/9; background:#091122; overflow:hidden; cursor:pointer;" data-play-video="${ui.escapeHtml(v.id)}">
+          <div style="position:relative; aspect-ratio:16/9; background:var(--text-primary); overflow:hidden; cursor:pointer;" data-play-video="${ui.escapeHtml(v.id)}">
             ${thumb ? `<img src="${ui.escapeHtml(thumb)}" alt="${ui.escapeHtml(title)}" loading="lazy" style="width:100%; height:100%; object-fit:cover;">` : ''}
-            <span style="position:absolute; bottom:8px; right:8px; background:rgba(15,23,42,0.88); color:#fff; font-size:11px; padding:3px 8px; border-radius:999px; font-weight:600;">${ui.escapeHtml(v.duration_label || 'Video')}</span>
+            <span style="position:absolute; bottom:8px; right:8px; background:rgba(30,42,50,0.88); color:#FAF8F4; font-size:11px; padding:3px 8px; border-radius:999px; font-weight:600;">${ui.escapeHtml(v.duration_label || 'Video')}</span>
             <span style="position:absolute; top:8px; left:8px;" class="badge ${v.language === 'ta' ? 'badge-amber' : 'badge-green'}">${v.language === 'ta' ? 'தமிழ்' : 'English'}</span>
           </div>
           <div style="padding:16px; display:flex; flex-direction:column; gap:8px; flex:1;">

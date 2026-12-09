@@ -354,14 +354,14 @@
             </div>
             <p class="text-muted" style="font-size:13px; margin-bottom:6px;"><strong>Your entry:</strong> ${escapeHtml(err.studentInput)}</p>
             <p style="font-size:13.5px; margin-bottom:6px;"><strong>Why it's wrong:</strong> ${escapeHtml(err.explanation)}</p>
-            <p style="font-size:13.5px; color:#a7f3d0;"><strong>Correction:</strong> ${escapeHtml(err.correction)}</p>
+            <p style="font-size:13.5px; color:var(--success);"><strong>Correction:</strong> ${escapeHtml(err.correction)}</p>
           </div>
         `).join('')
       : `<div class="form-feedback visible success" style="margin:0;">${isTa ? 'கணக்கீடுகளில் தவறுகள் எதுவும் இல்லை.' : 'No accounting or arithmetic errors found in your submitted answer.'}</div>`;
 
     const altHtml = Array.isArray(report.alternativeValidTreatments) && report.alternativeValidTreatments.length
       ? `
-        <div class="solver-section-card" style="margin-top:14px; border-color:rgba(59,130,246,0.35);">
+        <div class="solver-section-card" style="margin-top:14px; border-color:var(--border-accent);">
           <div class="solver-section-label">${isTa ? 'ஏற்கத்தக்க மாற்று கணக்கியல் முறைகள் (Alternative Valid Treatments)' : 'Alternative Valid Accounting Treatments'}</div>
           <ul class="ai-bullet-list">${report.alternativeValidTreatments.map((a) => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
         </div>

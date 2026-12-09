@@ -316,7 +316,7 @@ import {
             </tbody>
           </table>
         </div>
-        ${explanationEn ? `<div style="margin-top:12px; padding:10px 12px; border-radius:8px; background:rgba(59,130,246,0.08); font-size:12.5px;"><p><strong>Rule (EN):</strong> ${ui.escapeHtml(explanationEn)}</p><p style="margin-top:5px; color:#a7f3d0;"><strong>விதி (தமிழ்):</strong> ${ui.escapeHtml(explanationTa)}</p></div>` : ''}
+        ${explanationEn ? `<div style="margin-top:12px; padding:10px 12px; border-radius:8px; background:var(--accent-soft); border:1px solid var(--border-subtle); font-size:12.5px;"><p><strong>Rule (EN):</strong> ${ui.escapeHtml(explanationEn)}</p><p style="margin-top:5px; color:var(--text-accent-ta);"><strong>விதி (தமிழ்):</strong> ${ui.escapeHtml(explanationTa)}</p></div>` : ''}
       `;
     }
 
@@ -372,13 +372,13 @@ import {
               <div class="t-account-col">
                 <strong style="font-size:11.5px; color:var(--accent-bright); display:block; margin-bottom:6px;">Dr. (Debit)</strong>
                 ${acc.debits.map((d) => `<div class="t-account-row"><span>${ui.escapeHtml(d.particulars)}</span><span class="mono">${formatRs(d.amount)}</span></div>`).join('') || '<p class="text-dim" style="font-size:12px;">—</p>'}
-                ${acc.closingSide === 'Credit' ? `<div class="t-account-row" style="color:#34d399;"><span>To Balance c/d</span><span class="mono">${formatRs(acc.closingBalance)}</span></div>` : ''}
+                ${acc.closingSide === 'Credit' ? `<div class="t-account-row" style="color:var(--success);"><span>To Balance c/d</span><span class="mono">${formatRs(acc.closingBalance)}</span></div>` : ''}
                 <div class="t-account-row" style="border-top:1px solid var(--border-medium); margin-top:6px; padding-top:6px;"><strong>Total</strong><strong class="mono">${formatRs(acc.grandTotal)}</strong></div>
               </div>
               <div class="t-account-col">
-                <strong style="font-size:11.5px; color:#34d399; display:block; margin-bottom:6px;">Cr. (Credit)</strong>
+                <strong style="font-size:11.5px; color:var(--success); display:block; margin-bottom:6px;">Cr. (Credit)</strong>
                 ${acc.credits.map((c) => `<div class="t-account-row"><span>${ui.escapeHtml(c.particulars)}</span><span class="mono">${formatRs(c.amount)}</span></div>`).join('') || '<p class="text-dim" style="font-size:12px;">—</p>'}
-                ${acc.closingSide === 'Debit' ? `<div class="t-account-row" style="color:#fbbf24;"><span>By Balance c/d</span><span class="mono">${formatRs(acc.closingBalance)}</span></div>` : ''}
+                ${acc.closingSide === 'Debit' ? `<div class="t-account-row" style="color:var(--warning);"><span>By Balance c/d</span><span class="mono">${formatRs(acc.closingBalance)}</span></div>` : ''}
                 <div class="t-account-row" style="border-top:1px solid var(--border-medium); margin-top:6px; padding-top:6px;"><strong>Total</strong><strong class="mono">${formatRs(acc.grandTotal)}</strong></div>
               </div>
             </div>

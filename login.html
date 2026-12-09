@@ -10,89 +10,139 @@
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
-  <div class="auth-layout">
-    <!-- Left Brand Panel -->
-    <aside class="auth-aside" aria-label="Accountify AI Platform Overview">
-      <div>
-        <a href="index.html" class="brand-link">
-          <img src="assets/images/logo-mark.svg" alt="Accountify AI Logo" class="brand-logo" width="34" height="34">
-          <span class="brand-text">
-            <span class="brand-name">Accountify AI</span>
-            <span class="brand-sub">Commerce Learning Platform</span>
-          </span>
-        </a>
+  <!-- Public Navigation Header -->
+  <header class="site-header">
+    <div class="container navbar">
+      <a href="index.html" class="brand-link" aria-label="Accountify AI Home">
+        <img src="assets/images/logo-mark.svg" alt="Accountify AI Logo" class="brand-logo" width="34" height="34">
+        <span class="brand-text">
+          <span class="brand-name">Accountify AI</span>
+          <span class="brand-sub">Commerce Learning Platform</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="index.html">Home</a>
+        <a href="subjects.html">Subjects</a>
+        <a href="accounting-lab.html">Accounting Lab</a>
+        <a href="exam-preparation.html">Exam Prep</a>
+        <a href="pricing.html">Plans</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-selector" role="group" aria-label="Language Switcher">
+          <button type="button" class="lang-btn active" data-public-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-public-lang="ta" aria-pressed="false">தமிழ்</button>
+        </div>
+        <a href="register.html" class="btn btn-primary" data-i18n="nav.get_started">Create Account</a>
       </div>
 
-      <div class="auth-aside-content">
-        <span class="badge badge-blue" style="margin-bottom:14px;">Student Portal</span>
-        <h2 style="font-size:32px; font-weight:800; line-height:1.15; letter-spacing:-0.025em; margin-bottom:12px;">
-          Learn Accounting. Solve Problems. Master Finance.
-        </h2>
-        <p class="text-muted" style="font-size:15px;">
-          Resume your semester syllabus, check solved journal entries, and switch between English and Tamil explanations seamlessly.
+      <button
+        type="button"
+        id="publicMobileMenuBtn"
+        class="btn-icon mobile-menu-btn"
+        aria-label="Open mobile navigation menu"
+        aria-expanded="false"
+        aria-controls="publicMobileDrawer"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="18" x2="20" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div id="publicMobileDrawer" class="mobile-drawer" role="region" aria-label="Mobile Navigation">
+      <div class="mobile-drawer-links">
+        <a href="index.html">Home</a>
+        <a href="subjects.html">13 Subjects</a>
+        <a href="books.html">Books &amp; PDFs</a>
+        <a href="notes.html">Smart Notes</a>
+        <a href="formulas.html">Formula Library</a>
+        <a href="videos.html">Video Centre</a>
+        <a href="accounting-lab.html">Accounting Lab</a>
+        <a href="exam-preparation.html">Exam Preparation</a>
+        <a href="pricing.html">Free &amp; Premium Plans</a>
+        <a href="admin-login.html">Admin Login</a>
+      </div>
+      <div class="mobile-drawer-actions">
+        <a href="register.html" class="btn btn-primary btn-block">Create Student Account</a>
+        <a href="forgot-password.html" class="btn btn-secondary btn-block">Reset Password</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 58/42 Luxury Academic Hero & Login Split -->
+  <main class="hero-luxury-backdrop luxury-login-shell">
+    <div class="container hero-login-split">
+      <!-- Left 58% Editorial Introduction + Four Feature Cards -->
+      <section class="hero-left-col fade-in" aria-label="Accountify AI Platform Overview">
+        <div class="hero-eyebrow">
+          <span class="badge badge-blue">
+            <span class="pulse-dot"></span>
+            Student Portal &bull; English + தமிழ்
+          </span>
+        </div>
+        <h1 class="hero-title" style="font-size:clamp(28px, 3.6vw, 44px);">
+          Learn Accounting. Practice Double-Entry. <span class="text-gradient">Master Finance.</span>
+        </h1>
+        <p class="hero-tagline">
+          Structured Commerce Preparation for School, B.Com, M.Com &amp; Professional Exams
+        </p>
+        <p class="hero-description" style="margin-bottom:20px;">
+          Resume your semester syllabus, check solved journal entries, evaluate handwritten answers with AI feedback, and switch seamlessly between English and Tamil explanations.
         </p>
 
-        <div class="auth-feature-list">
-          <div class="auth-feature-item">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <div>
-              <strong style="font-size:13.5px; display:block;">8 Core College Subjects</strong>
-              <span class="text-muted" style="font-size:12.5px;">Financial, Corporate, Cost, Management, Taxation &amp; more.</span>
+        <div class="hero-four-features" aria-label="Platform Capabilities">
+          <a href="subjects.html" class="luxury-feature-tile">
+            <div class="luxury-feature-head">
+              <span class="luxury-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+              </span>
+              <span class="luxury-feature-title">University Syllabi &amp; Notes</span>
             </div>
-          </div>
-          <div class="auth-feature-item">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <div>
-              <strong style="font-size:13.5px; display:block;">Bilingual AI Tutor Preview</strong>
-              <span class="text-muted" style="font-size:12.5px;">Inspect structured Dr/Cr tables in English and தமிழ்.</span>
+            <p class="luxury-feature-copy">Financial, Corporate, Cost, Management, GST &amp; Auditing unit-wise modules.</p>
+          </a>
+
+          <a href="tutor.html" class="luxury-feature-tile">
+            <div class="luxury-feature-head">
+              <span class="luxury-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              </span>
+              <span class="luxury-feature-title">Bilingual AI Tutor</span>
             </div>
-          </div>
+            <p class="luxury-feature-copy">Structured Debit/Credit tables and working notes in English &amp; தமிழ்.</p>
+          </a>
+
+          <a href="accounting-lab.html" class="luxury-feature-tile">
+            <div class="luxury-feature-head">
+              <span class="luxury-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line></svg>
+              </span>
+              <span class="luxury-feature-title">10-Tool Accounting Lab</span>
+            </div>
+            <p class="luxury-feature-copy">Instant Journal, Ledger, Trial Balance, BRS &amp; Ratio calculators.</p>
+          </a>
+
+          <a href="mock-tests.html" class="luxury-feature-tile">
+            <div class="luxury-feature-head">
+              <span class="luxury-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+              </span>
+              <span class="luxury-feature-title">Mock Tests &amp; Analytics</span>
+            </div>
+            <p class="luxury-feature-copy">Timed tests, step-marking feedback, weak-unit insights &amp; study tracker.</p>
+          </a>
         </div>
-      </div>
+      </section>
 
-      <div style="font-size:12.5px; color:var(--text-muted);">
-        <a href="index.html" class="text-link">← Back to Landing Page</a>
-      </div>
-    </aside>
-
-    <!-- Right Login Form -->
-    <main class="auth-main">
-      <div class="auth-card fade-in">
-        <div class="auth-header">
-          <div style="margin-bottom:16px;">
-            <a href="index.html" class="brand-link" style="display:inline-flex;">
-              <img src="assets/images/logo-mark.svg" alt="" class="brand-logo" width="30" height="30">
-              <span class="brand-name" style="font-size:15px;">Accountify AI</span>
-            </a>
-          </div>
-          <h1>Welcome back, student</h1>
-          <p class="text-muted" style="font-size:14px;">Sign in to continue to your Accountancy workspace.</p>
-        </div>
-
-        <div id="supabaseConfigBanner" class="demo-banner hidden" role="alert" style="flex-direction:column; gap:10px;">
-          <div style="display:flex; align-items:flex-start; gap:10px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-            <div>
-              <strong>Connect Supabase for Login &amp; Sync:</strong> Paste your public Project URL &amp; Publishable Key below (from Supabase → Settings → API) or inside <code>js/supabase-config.js</code>.
-            </div>
-          </div>
-
-          <div id="supabaseQuickSetupWrap" style="width:100%; display:flex; flex-direction:column; gap:8px;">
-            <input type="url" id="cfgSupabaseUrl" class="form-control" placeholder="https://your-project-ref.supabase.co" aria-label="Supabase Project URL">
-            <input type="text" id="cfgSupabaseKey" class="form-control" placeholder="Paste SUPABASE_PUBLISHABLE_KEY (anon public key)" aria-label="Supabase Publishable Key">
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">
-              <button type="button" id="cfgSaveConnectBtn" class="btn btn-primary btn-sm" style="flex:1;">Save &amp; Connect Supabase</button>
-              <a href="accounting-lab.html" class="btn btn-secondary btn-sm">Use Free Tools Without Login →</a>
-            </div>
-          </div>
+      <!-- Right 42% Login Card -->
+      <div class="luxury-login-card fade-in">
+        <div class="auth-header" style="margin-bottom:18px;">
+          <span class="badge badge-amber" style="margin-bottom:8px;">Student Sign In</span>
+          <h1 style="font-size:26px; line-height:1.2;">Welcome back, student</h1>
+          <p class="text-muted" style="font-size:14px; font-family:var(--font-serif);">Sign in to continue to your Accountancy workspace.</p>
         </div>
 
         <div id="loginFeedback" class="form-feedback" role="status" aria-live="polite"></div>
@@ -153,20 +203,53 @@
         </form>
 
         <div class="auth-footer">
-          New to Accountify AI? <a href="register.html" class="text-link">Create account</a>
-          <div style="margin-top:8px; font-size:12.5px;">
-            Want to practice right now? <a href="accounting-lab.html" class="text-link">Accounting Lab</a> • <a href="notes.html" class="text-link">Notes</a> • <a href="formulas.html" class="text-link">Formulas</a> • <a href="books.html" class="text-link">Books</a>
+          New to Accountify AI? <a href="register.html" class="text-link">Create Student Account</a>
+          <div style="margin-top:10px; font-size:12px; color:var(--text-dim);">Guest Tools &amp; Open Resources</div>
+          <div class="guest-tools-pill-row">
+            <a href="accounting-lab.html" class="guest-tool-pill">Accounting Lab</a>
+            <a href="notes.html" class="guest-tool-pill">Notes</a>
+            <a href="formulas.html" class="guest-tool-pill">Formulas</a>
+            <a href="books.html" class="guest-tool-pill">Books</a>
           </div>
-          <div style="margin-top:8px; font-size:12px; color:var(--text-muted);">
+          <div style="margin-top:10px; font-size:12px; color:var(--text-muted);">
             Authorized Administrator? <a href="admin-login.html" class="text-link">Admin Login</a>
           </div>
         </div>
       </div>
-    </main>
-  </div>
+    </div>
+  </main>
 
   <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/main.js"></script>
+  <script>
+    (function () {
+      const ui = window.AccountifyUI;
+      const i18n = window.AccountifyI18n;
+      if (ui && typeof ui.initPublicNavbar === 'function') {
+        ui.initPublicNavbar();
+      }
+      const langBtns = document.querySelectorAll('[data-public-lang]');
+      function syncLang() {
+        const active = i18n ? i18n.getLanguage() : 'en';
+        langBtns.forEach((b) => {
+          const isCur = b.getAttribute('data-public-lang') === active;
+          b.classList.toggle('active', isCur);
+          b.setAttribute('aria-pressed', String(isCur));
+        });
+        if (i18n) i18n.applyDomTranslations();
+      }
+      langBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (i18n) {
+            i18n.setLanguage(btn.getAttribute('data-public-lang') || 'en', { persistToDb: false });
+            syncLang();
+          }
+        });
+      });
+      syncLang();
+    })();
+  </script>
   <script type="module" src="js/auth.js"></script>
 </body>
 </html>

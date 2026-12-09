@@ -38,7 +38,8 @@
     padding: 46px 0 56px;
   }
 
-  .hero-grid {
+  .hero-grid,
+  .hero-login-split {
     grid-template-columns: 1fr;
     gap: 32px;
   }
@@ -91,7 +92,8 @@
   .profile-grid,
   .lab-split,
   .video-stage-grid,
-  .ai-module-grid {
+  .ai-module-grid,
+  .exam-runner-grid {
     grid-template-columns: 1fr;
   }
 
@@ -130,6 +132,7 @@
   }
 
   .hero-highlights,
+  .hero-four-features,
   .grid-3,
   .grid-2,
   .grid-4,
@@ -216,5 +219,9 @@
 
   .filter-select {
     width: 100%;
+  }
+
+  .quick-stats-mini-grid {
+    grid-template-columns: 1fr;
   }
 }

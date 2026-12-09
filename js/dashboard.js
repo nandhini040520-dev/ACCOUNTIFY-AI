@@ -237,7 +237,7 @@ import { hasPremiumAccess } from './subscription.js';
     const attempts = (telemetry && Array.isArray(telemetry.practiceAttempts)) ? telemetry.practiceAttempts : [];
     if (!attempts.length) {
       panel.innerHTML = `
-        <div style="padding:18px; text-align:center; background:rgba(15,23,42,0.45); border-radius:var(--radius-sm);">
+        <div style="padding:18px; text-align:center; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-sm);">
           <p class="text-muted" style="font-size:13.5px; margin-bottom:10px;">No AI practice submissions recorded yet.</p>
           <a href="practice-panel.html" class="btn btn-primary btn-sm">Try First AI Practice Question</a>
         </div>
@@ -249,7 +249,7 @@ import { hasPremiumAccess } from './subscription.js';
       ${attempts.slice(0, 8).map((att, idx) => {
         const pct = Number(att.percentage || 0);
         return `
-          <div style="padding:12px; border-radius:var(--radius-sm); background:rgba(15,23,42,0.55); border:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div style="padding:12px; border-radius:var(--radius-sm); background:var(--bg-muted-panel); border:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center; gap:10px;">
             <div style="min-width:0; flex:1;">
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
                 <span class="badge badge-blue">${ui.escapeHtml(att.subject_id || 'Accountancy')}</span>
@@ -281,7 +281,7 @@ import { hasPremiumAccess } from './subscription.js';
     });
 
     if (!weak.length && !latestTips.length) {
-      panel.innerHTML = '<div style="padding:14px; border-radius:var(--radius-sm); background:rgba(15,23,42,0.45);"><p class="text-muted" style="font-size:13.5px; line-height:1.6;">Submit answers in the <strong>AI Accounting Practice Panel</strong> or <strong>Mock Tests</strong> to unlock subject-wise weak topic detection and targeted study recommendations.</p></div>';
+      panel.innerHTML = '<div style="padding:14px; border-radius:var(--radius-sm); background:var(--bg-muted-panel); border:1px solid var(--border-subtle);"><p class="text-muted" style="font-size:13.5px; line-height:1.6;">Submit answers in the <strong>AI Accounting Practice Panel</strong> or <strong>Mock Tests</strong> to unlock subject-wise weak topic detection and targeted study recommendations.</p></div>';
       return;
     }
 
@@ -337,23 +337,23 @@ import { hasPremiumAccess } from './subscription.js';
     const aiCalls = telemetry ? Number(telemetry.aiUsageCount || 0) : 0;
 
     panel.innerHTML = `
-      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
-        <a href="books.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:rgba(15,23,42,0.5);">
+      <div class="quick-stats-mini-grid">
+        <a href="books.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:var(--bg-muted-panel);">
           <div class="text-dim" style="font-size:11.5px;">Saved Resources</div>
           <div style="font-size:20px; font-weight:800; color:var(--brand-accent);">${totalBm}</div>
           <div class="text-muted" style="font-size:11.5px;">Books, Notes &amp; Videos ★</div>
         </a>
-        <a href="videos.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:rgba(15,23,42,0.5);">
+        <a href="videos.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:var(--bg-muted-panel);">
           <div class="text-dim" style="font-size:11.5px;">Watched Videos</div>
           <div style="font-size:20px; font-weight:800; color:var(--success);">${watched}</div>
           <div class="text-muted" style="font-size:11.5px;">Resume Video Centre →</div>
         </a>
-        <a href="notes.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:rgba(15,23,42,0.5);">
+        <a href="notes.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:var(--bg-muted-panel);">
           <div class="text-dim" style="font-size:11.5px;">Bookmarked Notes</div>
           <div style="font-size:20px; font-weight:800; color:var(--warning);">${notesSaved}</div>
           <div class="text-muted" style="font-size:11.5px;">Open Smart Notes →</div>
         </a>
-        <a href="tutor.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:rgba(15,23,42,0.5);">
+        <a href="tutor.html" class="card" style="padding:12px; text-decoration:none; color:inherit; background:var(--bg-muted-panel);">
           <div class="text-dim" style="font-size:11.5px;">AI Tutor &amp; Solver Queries</div>
           <div style="font-size:20px; font-weight:800; color:var(--brand-primary);">${aiCalls}</div>
           <div class="text-muted" style="font-size:11.5px;">Open AI Tutor →</div>
@@ -409,7 +409,7 @@ import { hasPremiumAccess } from './subscription.js';
     if (body) {
       body.innerHTML = `
         <div class="drawer-section"><h4>Question</h4><p style="font-size:13.5px;">${ui.escapeHtml(att.question_text || '')}</p></div>
-        <div class="drawer-section"><h4>Your Submitted Answer</h4><pre style="white-space:pre-wrap; font-family:inherit; font-size:13px; background:rgba(15,23,42,0.6); padding:10px; border-radius:8px;">${ui.escapeHtml(att.student_answer || '')}</pre></div>
+        <div class="drawer-section"><h4>Your Submitted Answer</h4><pre style="white-space:pre-wrap; font-family:inherit; font-size:13px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); padding:10px; border-radius:8px;">${ui.escapeHtml(att.student_answer || '')}</pre></div>
         ${fb.overallFeedback ? `<div class="drawer-section"><h4>AI Overall Feedback</h4><p style="font-size:13.5px;">${ui.escapeHtml(fb.overallFeedback)}</p></div>` : ''}
         ${fb.mistakeAnalysis ? `<div class="drawer-section"><h4>Mistake Analysis</h4><p style="font-size:13.5px;">${ui.escapeHtml(fb.mistakeAnalysis)}</p></div>` : ''}
         ${Array.isArray(fb.correctSolutionSteps) && fb.correctSolutionSteps.length

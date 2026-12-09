@@ -194,7 +194,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
       weakEl.innerHTML = `
         ${subjectBars ? `<div style="margin-bottom:14px;">${subjectBars}</div>` : ''}
         <div style="margin-bottom:12px;">${weakUnitsHtml}</div>
-        ${recsHtml ? `<div style="padding:10px; border-radius:8px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.2);"><strong style="font-size:12px;">Recommended Revision Focus</strong><ul style="margin:6px 0 0 18px;">${recsHtml}</ul></div>` : ''}
+        ${recsHtml ? `<div style="padding:10px; border-radius:8px; background:var(--accent-soft); border:1px solid var(--border-accent);"><strong style="font-size:12px;">Recommended Revision Focus</strong><ul style="margin:6px 0 0 18px;">${recsHtml}</ul></div>` : ''}
       `;
     }
 
@@ -302,7 +302,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
 
     const syllabusHtml = syllabi.length
       ? syllabi.map((sy) => `
-        <div style="padding:12px; border-radius:10px; border:1px solid var(--border-subtle); background:rgba(5,9,20,0.45); margin-bottom:10px;">
+        <div style="padding:12px; border-radius:10px; border:1px solid var(--border-subtle); background:var(--bg-muted-panel); margin-bottom:10px;">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:6px;">
             <strong>${ui.escapeHtml(sy.university)} • ${ui.escapeHtml(sy.degree)} (${ui.escapeHtml(sy.semester)})</strong>
             <span class="badge ${sy.is_verified_source ? 'badge-green' : 'badge-blue'}">${sy.is_verified_source ? 'Verified University Syllabus' : 'Reference Template'}</span>
@@ -328,7 +328,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
         <p style="font-size:13.5px; margin-bottom:8px;"><strong>Syllabus Topics (${getLang() === 'ta' ? 'தமிழ் / EN' : 'EN'}):</strong> ${ui.escapeHtml(pick(u, 'topics_en', 'topics_ta'))}</p>
         ${(u.topics_ta && getLang() === 'en') ? `<p class="text-dim" style="font-size:12.5px; margin-bottom:8px;"><strong>தமிழ் தலைப்புகள்:</strong> ${ui.escapeHtml(u.topics_ta)}</p>` : ''}
         <p style="font-size:13px; margin-bottom:8px;"><strong>Key Definitions &amp; Rules:</strong> ${ui.escapeHtml(pick(u, 'definitions_en', 'definitions_ta'))}</p>
-        <div style="padding:10px 12px; border-radius:8px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.22); font-size:12.5px;">
+        <div style="padding:10px 12px; border-radius:8px; background:rgba(22,101,52,0.06); border:1px solid rgba(22,101,52,0.22); font-size:12.5px;">
           <strong>Revision Checklist:</strong> ${ui.escapeHtml(pick(u, 'revision_notes_en', 'revision_notes_ta'))}
         </div>
       </article>
@@ -344,8 +344,8 @@ import { invokeAiEdgeFunction } from './ai-service.js';
           <button type="button" id="askAiSubjectBtn" class="btn btn-secondary btn-sm">Ask AI Tutor on ${ui.escapeHtml(subject.title)}</button>
         </div>
         <p style="font-size:14px; line-height:1.6; margin-bottom:8px;">${ui.escapeHtml(subject.intro_en)}</p>
-        ${subject.intro_ta ? `<p style="font-size:13.5px; color:#a7f3d0; line-height:1.6; margin-bottom:10px;"><strong>தமிழ் அறிமுகம்:</strong> ${ui.escapeHtml(subject.intro_ta)}</p>` : ''}
-        <div style="padding:10px 12px; border-radius:8px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.22); font-size:13px;">
+        ${subject.intro_ta ? `<p style="font-size:13.5px; color:var(--text-accent-ta); line-height:1.6; margin-bottom:10px;"><strong>தமிழ் அறிமுகம்:</strong> ${ui.escapeHtml(subject.intro_ta)}</p>` : ''}
+        <div style="padding:10px 12px; border-radius:8px; background:var(--accent-soft); border:1px solid var(--border-accent); font-size:13px;">
           <strong>High-Yield Exam Focus:</strong> ${ui.escapeHtml(pick(subject, 'revision_summary_en', 'revision_summary_ta'))}
         </div>
       </div>
@@ -364,7 +364,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
               ? formulas.slice(0, 5).map((f) => `
                 <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
                   <strong style="font-size:13px;">${ui.escapeHtml(pick(f, 'title', 'title_ta'))}</strong>
-                  <div style="font-family:monospace; font-size:12.5px; color:#34d399; margin-top:3px;">${ui.escapeHtml(f.formula_expression || '')}</div>
+                  <div style="font-family:monospace; font-size:12.5px; color:var(--success); margin-top:3px;">${ui.escapeHtml(f.formula_expression || '')}</div>
                 </div>
               `).join('')
               : '<p class="text-muted" style="font-size:13px;">Check Formula Library or ask the AI Study Assistant for subject formulas.</p>'
@@ -483,7 +483,7 @@ import { invokeAiEdgeFunction } from './ai-service.js';
         </div>
 
         <h3 style="font-size:15px; line-height:1.5; margin-bottom:6px;">${ui.escapeHtml(q.question_en)}</h3>
-        ${q.question_ta ? `<p style="font-size:13.5px; color:#a7f3d0; line-height:1.5; margin-bottom:10px;">${ui.escapeHtml(q.question_ta)}</p>` : ''}
+        ${q.question_ta ? `<p style="font-size:13.5px; color:var(--text-accent-ta); line-height:1.5; margin-bottom:10px;">${ui.escapeHtml(q.question_ta)}</p>` : ''}
 
         ${
           Array.isArray(q.options_json) && q.options_json.length
@@ -491,12 +491,12 @@ import { invokeAiEdgeFunction } from './ai-service.js';
             : ''
         }
 
-        <details style="padding:10px 12px; border-radius:8px; background:rgba(5,9,20,0.55); border:1px solid var(--border-subtle);">
+        <details style="padding:10px 12px; border-radius:8px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle);">
           <summary style="cursor:pointer; font-weight:600; font-size:13px;">View Bilingual Model Answer &amp; Explanation</summary>
           <div style="margin-top:10px; font-size:13px; line-height:1.6;">
-            ${q.correct_answer ? `<p style="color:#34d399; margin-bottom:6px;"><strong>Key Answer:</strong> ${ui.escapeHtml(q.correct_answer)}</p>` : ''}
+            ${q.correct_answer ? `<p style="color:var(--success); margin-bottom:6px;"><strong>Key Answer:</strong> ${ui.escapeHtml(q.correct_answer)}</p>` : ''}
             <pre style="white-space:pre-wrap; font-family:inherit; margin-bottom:8px;">${ui.escapeHtml(q.model_answer_en || 'Model answer pending.')}</pre>
-            ${q.model_answer_ta ? `<pre style="white-space:pre-wrap; font-family:inherit; color:#a7f3d0; margin-bottom:8px;"><strong>தமிழ் மாதிரி விடை:</strong>\n${ui.escapeHtml(q.model_answer_ta)}</pre>` : ''}
+            ${q.model_answer_ta ? `<pre style="white-space:pre-wrap; font-family:inherit; color:var(--text-accent-ta); margin-bottom:8px;"><strong>தமிழ் மாதிரி விடை:</strong>\n${ui.escapeHtml(q.model_answer_ta)}</pre>` : ''}
             ${(q.explanation_en || q.explanation_ta) ? `<p class="text-dim"><strong>Examiner Tip:</strong> ${ui.escapeHtml(pick(q, 'explanation_en', 'explanation_ta'))}</p>` : ''}
             <p class="text-dim" style="font-size:11.5px; margin-top:6px;">Source: ${ui.escapeHtml(q.source_reference || 'Accountify Practice Bank')}</p>
           </div>
@@ -684,11 +684,11 @@ import { invokeAiEdgeFunction } from './ai-service.js';
         outputEl.innerHTML = `
           <span class="badge badge-amber" style="margin-bottom:8px;">AI Study Aid • Practice Context</span>
           <h3 style="font-size:17px; margin-bottom:8px;">${ui.escapeHtml(d.title || 'Exam Explanation')}</h3>
-          <p style="font-size:13.5px; color:#34d399; margin-bottom:10px;"><strong>Summary:</strong> ${ui.escapeHtml(d.summary || '')}</p>
+          <p style="font-size:13.5px; color:var(--success); margin-bottom:10px;"><strong>Summary:</strong> ${ui.escapeHtml(d.summary || '')}</p>
           <p style="font-size:13.5px; line-height:1.65; margin-bottom:10px; white-space:pre-wrap;">${ui.escapeHtml(d.explanation || '')}</p>
           ${Array.isArray(d.steps) && d.steps.length ? `<div style="margin-bottom:10px;"><strong style="font-size:13px;">Step-by-Step Guide:</strong><ol style="margin:6px 0 0 18px; font-size:13px;">${d.steps.map((s) => `<li>${ui.escapeHtml(s)}</li>`).join('')}</ol></div>` : ''}
           ${Array.isArray(d.formulasUsed) && d.formulasUsed.length ? `<div style="margin-bottom:10px;"><strong style="font-size:13px;">Key Formulas:</strong><ul style="margin:6px 0 0 18px; font-size:13px;">${d.formulasUsed.map((f) => `<li><code>${ui.escapeHtml(f)}</code></li>`).join('')}</ul></div>` : ''}
-          ${d.practicalExample ? `<div style="padding:10px; border-radius:8px; background:rgba(59,130,246,0.08); margin-bottom:10px; font-size:13px;"><strong>Worked Example:</strong><br>${ui.escapeHtml(d.practicalExample)}</div>` : ''}
+          ${d.practicalExample ? `<div style="padding:10px; border-radius:8px; background:var(--accent-soft); border:1px solid var(--border-subtle); margin-bottom:10px; font-size:13px;"><strong>Worked Example:</strong><br>${ui.escapeHtml(d.practicalExample)}</div>` : ''}
           ${tableHtml}
         `;
       }

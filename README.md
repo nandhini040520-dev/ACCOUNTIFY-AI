@@ -113,6 +113,8 @@ accountancy ai/
       20261205_phase3_ai_tables.sql
       20261206_phase4_complete_platform.sql
       20261207_phase5_exam_platform.sql
+      20261208_phase6_master_backend.sql
+      20261209_phase7_views_security_invoker.sql
     functions/
       _shared/
         accounting-validator.ts
@@ -129,11 +131,36 @@ accountancy ai/
       ai-practice-evaluator/
       ai-exam-evaluator/
       ai-paper-extractor/
+  server/
+    app.js
+    index.js
+    config/
+      env.js
+    lib/
+      supabase.js
+      ai-bridge.js
+    middleware/
+      auth.js
+    routes/
+      health.js
+      auth.js
+      student.js
+      ai.js
+      exams.js
+      admin.js
+    scripts/
+      setup-admin.js
   tests/
     phase3.test.mjs
     phase4.test.mjs
     phase5.test.mjs
+    phase6-backend.test.mjs
+  package.json
+  Procfile
+  railway.json
+  render.yaml
   README.md
+  BACKEND_AND_DEPLOYMENT_GUIDE.md
   GEMINI_SETUP_README.md
   PHASE4_SETUP_GUIDE.md
   PHASE5_EXAM_GUIDE.md
@@ -153,12 +180,8 @@ cd ACCOUNTIFY-AI
 ```
 
 ### 2. Supabase Database & Storage Configuration
-1. Open [`js/supabase-config.js`](js/supabase-config.js) and set your public **Supabase Project URL** and **Publishable Key** (never paste `service_role` or database passwords in frontend code):
-   ```javascript
-   export const SUPABASE_URL = 'https://your-project-ref.supabase.co';
-   export const SUPABASE_PUBLISHABLE_KEY = 'your-publishable-or-anon-key';
-   ```
-2. Open **Supabase Dashboard → SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql), and run it safely (idempotent setup creating tables, FKs, indexes, RLS policies, 5 private Storage buckets, and Realtime publication).
+1. Copy `.env.example` to `.env` in the repository root (`D:\accountancy ai\.env`, excluded from Git) and set your centralized `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (served automatically to the browser via `/api/config/public` — students never enter Supabase keys on `login.html`, and never expose `service_role` keys in frontend code).
+2. Open **Supabase Dashboard → SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql), and run it safely (idempotent setup creating tables, FKs, indexes, RLS policies, `security_invoker = true` views, private Storage buckets, and Realtime publication).
 3. Promote an administrator account created in Supabase Auth:
    ```sql
    UPDATE public.profiles
@@ -186,18 +209,19 @@ supabase functions deploy ai-exam-evaluator
 supabase functions deploy ai-paper-extractor
 ```
 
-### 4. Local Development
-Because the site uses native ES Modules (`<script type="module">`), serve via HTTP (not `file://`):
+### 4. Local Development (Node.js + Express Backend + Frontend)
+Copy `.env.example` to `.env` with your existing Supabase URL, Publishable Key, Service Role Key, and Gemini API Key, then run:
 
 ```bash
-python -m http.server 8080
+npm install
+npm start
 ```
-Then open `http://localhost:8080/index.html`.
+Then open `http://localhost:8080/index.html`. See [`BACKEND_AND_DEPLOYMENT_GUIDE.md`](BACKEND_AND_DEPLOYMENT_GUIDE.md) for all API endpoints and admin setup.
 
 ### 5. Automated Offline Tests
 Requires Node.js v22+ (verified on Node v26.14.0):
 ```bash
-node --test tests/phase3.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs
+node --test tests/phase3.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6-backend.test.mjs
 ```
 
 ### 6. Static Frontend Deployment

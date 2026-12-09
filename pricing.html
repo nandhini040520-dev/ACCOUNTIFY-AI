@@ -100,7 +100,7 @@
                 <ul style="display:flex; flex-direction:column; gap:9px;">
                   ${features.map((f) => `
                     <li style="display:flex; gap:8px; align-items:flex-start; font-size:13.5px; color:var(--text-secondary);">
-                      <span style="color:${isPaidPlan ? '#fbbf24' : '#34d399'};">${ui.getIcon('check')}</span>
+                      <span style="color:${isPaidPlan ? 'var(--accent-primary)' : 'var(--success)'};">${ui.getIcon('check')}</span>
                       <span>${ui.escapeHtml(f)}</span>
                     </li>
                   `).join('')}

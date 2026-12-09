@@ -211,7 +211,7 @@ import {
       : '';
 
     area.innerHTML = `
-      <div style="background:rgba(15,23,42,0.72); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:16px;">
+      <div style="background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:16px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
           <div>
             <span class="badge ${scoreBadge}">Score: ${ui.escapeHtml(String(evaluation.marksObtained))} / ${ui.escapeHtml(String(evaluation.maxMarks))} Marks (${ui.escapeHtml(String(pct))}%)</span>
@@ -238,7 +238,7 @@ import {
 
       ${evaluation.mistakeAnalysis ? `<div class="drawer-section" style="margin-top:14px;"><h4>Detailed Mistake Analysis</h4><p style="font-size:13.5px; line-height:1.6;">${ui.escapeHtml(evaluation.mistakeAnalysis)}</p></div>` : ''}
 
-      <div class="drawer-section" style="margin-top:14px; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.25); border-radius:var(--radius-sm); padding:14px;">
+      <div class="drawer-section" style="margin-top:14px; background:rgba(22,101,52,0.06); border:1px solid rgba(22,101,52,0.25); border-radius:var(--radius-sm); padding:14px;">
         <h4 style="color:var(--success);">Complete Correct Solution &amp; Final Answer</h4>
         ${solStepsHtml}
         ${tableHtml}
@@ -268,7 +268,7 @@ import {
       ${historyAttempts.slice(0, 12).map((att, idx) => {
         const pct = Number(att.percentage || 0);
         return `
-          <div class="card" style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:rgba(15,23,42,0.55);">
+          <div class="card" style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:var(--bg-muted-panel);">
             <div style="min-width:220px; flex:1;">
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
                 <span class="badge badge-blue">${ui.escapeHtml(att.subject_id || 'Accountancy')}</span>

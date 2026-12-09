@@ -478,7 +478,7 @@ function initMockTests() {
           ${opts.map((opt) => {
             const checked = String(savedValue || '') === String(opt) ? 'checked' : '';
             return `
-              <label style="display:flex; align-items:center; gap:10px; padding:12px; border-radius:10px; border:1px solid var(--border-subtle); background:rgba(5,9,20,0.45); cursor:pointer;">
+              <label style="display:flex; align-items:center; gap:10px; padding:12px; border-radius:10px; border:1px solid var(--border-subtle); background:var(--bg-muted-panel); cursor:pointer;">
                 <input type="radio" name="activeQuestionOption" value="${ui.escapeHtml(opt)}" ${checked}>
                 <span>${ui.escapeHtml(opt)}</span>
               </label>
@@ -580,9 +580,9 @@ function initMockTests() {
       if (isCurrent) {
         cls = 'btn btn-primary btn-sm';
       } else if (marked) {
-        style = 'background:rgba(245,158,11,0.22); border-color:rgba(245,158,11,0.65); color:#fbbf24;';
+        style = 'background:rgba(146,64,14,0.12); border-color:var(--warning); color:var(--warning);';
       } else if (answered) {
-        style = 'background:rgba(16,185,129,0.2); border-color:rgba(16,185,129,0.55); color:#34d399;';
+        style = 'background:rgba(22,101,52,0.12); border-color:var(--success); color:var(--success);';
       }
       return `<button type="button" class="${cls} palette-jump-btn" data-idx="${idx}" style="min-width:38px; ${style}">${idx + 1}${marked ? '★' : ''}</button>`;
     }).join('');
@@ -596,11 +596,11 @@ function initMockTests() {
         </div>
         <div style="text-align:right;">
           <div style="font-size:12px;" class="text-dim">Time Remaining</div>
-          <div id="examTimerBadge" style="font-size:24px; font-weight:800; color:${remaining <= 120 ? '#f87171' : '#34d399'};">${formatTimer(remaining)}</div>
+          <div id="examTimerBadge" style="font-size:24px; font-weight:800; color:${remaining <= 120 ? 'var(--danger)' : 'var(--success)'};">${formatTimer(remaining)}</div>
         </div>
       </div>
 
-      <div class="grid-2" style="grid-template-columns:2fr 1fr; gap:18px; align-items:start;">
+      <div class="exam-runner-grid">
         <article class="card">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:12px;">
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -614,7 +614,7 @@ function initMockTests() {
           </div>
 
           <h3 style="font-size:16px; line-height:1.55; margin-bottom:8px;">${ui.escapeHtml(promptEn)}</h3>
-          ${promptTa ? `<p style="font-size:14px; color:#a7f3d0; line-height:1.55; margin-bottom:14px;">${ui.escapeHtml(promptTa)}</p>` : ''}
+          ${promptTa ? `<p style="font-size:14px; color:var(--text-accent-ta); line-height:1.55; margin-bottom:14px;">${ui.escapeHtml(promptTa)}</p>` : ''}
 
           ${buildAnswerWidget(q, qKey, savedVal)}
 
@@ -624,7 +624,7 @@ function initMockTests() {
               <button type="button" id="saveQBtn" class="btn btn-secondary">Save Answer</button>
               <button type="button" id="nextQBtn" class="btn btn-primary" ${currentQuestionIndex >= questions.length - 1 ? 'disabled' : ''}>Save &amp; Next →</button>
             </div>
-            <button type="button" id="finishExamBtn" class="btn btn-primary" style="background:linear-gradient(135deg,#059669,#10b981);">Submit Examination</button>
+            <button type="button" id="finishExamBtn" class="btn btn-primary" style="background:var(--success); border-color:var(--success); color:#FFFDF9;">Submit Examination</button>
           </div>
         </article>
 
@@ -636,7 +636,7 @@ function initMockTests() {
           <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">
             ${paletteHtml}
           </div>
-          <div style="padding:10px; border-radius:8px; background:rgba(5,9,20,0.6); font-size:11.5px; color:var(--text-dim); line-height:1.5;">
+          <div style="padding:10px; border-radius:8px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); font-size:11.5px; color:var(--text-dim); line-height:1.5;">
             <strong>Browser Exam Notice:</strong> This timed mode tracks countdown via server-backed expiry timestamps and persists drafts across refreshes. Standard browser tests cannot lock your external OS without specialized proctoring software.
           </div>
         </aside>
@@ -703,7 +703,7 @@ function initMockTests() {
       const badge = document.getElementById('examTimerBadge');
       if (badge) {
         badge.textContent = formatTimer(rem);
-        badge.style.color = rem <= 120 ? '#f87171' : '#34d399';
+        badge.style.color = rem <= 120 ? 'var(--danger)' : 'var(--success)';
       }
       if (rem <= 0) {
         clearRuntimeTimers();
@@ -989,13 +989,13 @@ function initMockTests() {
             <strong>Your Answer:</strong>
             <span class="text-secondary">${ui.escapeHtml(given || 'Not answered')}</span>
           </p>
-          ${item.feedback ? `<p style="font-size:13px; color:#93c5fd; margin-bottom:8px;"><strong>Evaluation Feedback:</strong> ${ui.escapeHtml(item.feedback)}</p>` : ''}
+          ${item.feedback ? `<p style="font-size:13px; color:var(--accent-hover); margin-bottom:8px;"><strong>Evaluation Feedback:</strong> ${ui.escapeHtml(item.feedback)}</p>` : ''}
 
           ${
             evaluation.answersRevealed
               ? `
-                <div style="padding:10px 12px; border-radius:8px; background:rgba(5,9,20,0.65); font-size:13px; color:var(--text-secondary);">
-                  ${item.correctAnswer ? `<p style="color:#34d399; margin-bottom:6px;"><strong>Expected Answer Key:</strong> ${ui.escapeHtml(item.correctAnswer)}</p>` : ''}
+                <div style="padding:10px 12px; border-radius:8px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); font-size:13px; color:var(--text-secondary);">
+                  ${item.correctAnswer ? `<p style="color:var(--success); margin-bottom:6px;"><strong>Expected Answer Key:</strong> ${ui.escapeHtml(item.correctAnswer)}</p>` : ''}
                   ${item.modelAnswer ? `<pre style="white-space:pre-wrap; font-family:inherit; margin-bottom:6px;">${ui.escapeHtml(item.modelAnswer)}</pre>` : ''}
                   ${item.explanation ? `<p class="text-dim"><strong>Explanation:</strong> ${ui.escapeHtml(item.explanation)}</p>` : ''}
                 </div>

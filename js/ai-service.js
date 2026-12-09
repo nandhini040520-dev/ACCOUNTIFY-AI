@@ -8,9 +8,11 @@
  */
 
 import {
+  ensureSupabaseInitialized,
   getSupabaseClient,
   getActiveSupabaseConfig,
   isSupabaseConfigured,
+  isBackendServerAvailable,
   getEdgeFunctionsBaseUrl
 } from './supabase-config.js';
 
@@ -21,6 +23,7 @@ export const MAX_SCANNER_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
  * Resolves a fresh authenticated access token from the active Supabase session.
  */
 async function getFreshSessionToken() {
+  await ensureSupabaseInitialized();
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
@@ -79,17 +82,29 @@ export async function invokeAiEdgeFunction(functionName, payload, options = {}) 
   }
 
   const cfg = getActiveSupabaseConfig();
+  const useNodeBackend = isBackendServerAvailable();
+  const backendRouteMap = {
+    'ai-tutor': '/api/ai/tutor',
+    'ai-accounting-solver': '/api/ai/accounting-solver',
+    'ai-question-scanner': '/api/ai/question-scanner',
+    'ai-error-detective': '/api/ai/error-detective',
+    'ai-practice-evaluator': '/api/ai/practice-evaluator',
+    'ai-exam-evaluator': '/api/ai/exam-evaluator',
+    'ai-paper-extractor': '/api/ai/paper-extractor'
+  };
   const baseUrl = getEdgeFunctionsBaseUrl();
-  if (!baseUrl || !cfg.key) {
+  if (!useNodeBackend && (!baseUrl || !cfg.key)) {
     return {
       ok: false,
       status: 400,
       code: 'EDGE_URL_MISSING',
-      message: 'Supabase Edge Functions base URL could not be resolved.'
+      message: 'Backend AI service URL could not be resolved.'
     };
   }
 
-  const endpoint = `${baseUrl}/${encodeURIComponent(functionName)}`;
+  const endpoint = useNodeBackend && backendRouteMap[functionName]
+    ? backendRouteMap[functionName]
+    : `${baseUrl}/${encodeURIComponent(functionName)}`;
   const timeoutMs = Number(options.timeoutMs || 55000);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

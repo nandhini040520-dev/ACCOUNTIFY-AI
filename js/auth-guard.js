@@ -5,19 +5,25 @@
  *   so visitors can still use Free educational tools even before configuring Supabase.
  */
 
-import { getSupabaseClient, isSupabaseConfigured, clearLocalAccountifyState } from './supabase-config.js';
+import {
+  ensureSupabaseInitialized,
+  getSupabaseClient,
+  isSupabaseConfigured,
+  clearLocalAccountifyState
+} from './supabase-config.js';
 import { fetchOwnProfile, updateOwnProfile } from './profile.js';
 
-function redirectToLogin(reason) {
+function redirectToLogin(reason, requiresAdmin = false) {
   const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
   const currentSearch = window.location.search || '';
   const target = `${currentPage}${currentSearch}`;
   const params = new URLSearchParams();
   if (reason) params.set('reason', reason);
-  if (target && !target.startsWith('login.html')) {
+  if (target && !target.startsWith('login.html') && !target.startsWith('admin-login.html')) {
     params.set('redirect', target);
   }
-  window.location.replace(`login.html?${params.toString()}`);
+  const loginPage = requiresAdmin ? 'admin-login.html' : 'login.html';
+  window.location.replace(`${loginPage}?${params.toString()}`);
 }
 
 function revealPage(authContext) {
@@ -37,22 +43,24 @@ async function guardProtectedPage() {
   const allowGuest = document.body.getAttribute('data-allow-guest') === 'true';
   const requiresAdmin = document.body.getAttribute('data-require-admin') === 'true';
 
+  await ensureSupabaseInitialized();
+
   if (!isSupabaseConfigured()) {
     if (allowGuest && !requiresAdmin) {
-      revealPage({ session: null, user: null, profile: null, isGuest: true, signOut: null });
+      revealPage({ session: null, user: null, profile: null, role: 'guest', isAdmin: false, isGuest: true, signOut: null });
       return;
     }
-    redirectToLogin('config');
+    redirectToLogin('config', requiresAdmin);
     return;
   }
 
   const supabase = getSupabaseClient();
   if (!supabase) {
     if (allowGuest && !requiresAdmin) {
-      revealPage({ session: null, user: null, profile: null, isGuest: true, signOut: null });
+      revealPage({ session: null, user: null, profile: null, role: 'guest', isAdmin: false, isGuest: true, signOut: null });
       return;
     }
-    redirectToLogin('config');
+    redirectToLogin('config', requiresAdmin);
     return;
   }
 
@@ -62,35 +70,57 @@ async function guardProtectedPage() {
 
     if (error || !session || !session.user) {
       if (allowGuest && !requiresAdmin) {
-        revealPage({ session: null, user: null, profile: null, isGuest: true, signOut: null });
+        revealPage({ session: null, user: null, profile: null, role: 'guest', isAdmin: false, isGuest: true, signOut: null });
         return;
       }
-      redirectToLogin('auth_required');
+      redirectToLogin('auth_required', requiresAdmin);
       return;
     }
 
-    const profile = await fetchOwnProfile(session.user);
+    // Never trust unvalidated local storage session user alone; confirm JWT via Auth server (`getUser`)
+    let verifiedUser = session.user;
+    if (supabase.auth && typeof supabase.auth.getUser === 'function') {
+      const { data: userData, error: userErr } = await supabase.auth.getUser(session.access_token);
+      if (userErr || !userData || !userData.user) {
+        await supabase.auth.signOut().catch(() => {});
+        clearLocalAccountifyState();
+        if (allowGuest && !requiresAdmin) {
+          revealPage({ session: null, user: null, profile: null, role: 'guest', isAdmin: false, isGuest: true, signOut: null });
+          return;
+        }
+        redirectToLogin('auth_required', requiresAdmin);
+        return;
+      }
+      verifiedUser = userData.user;
+    }
+
+    const profile = await fetchOwnProfile(verifiedUser, session);
 
     if (profile && profile.account_status === 'suspended') {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut().catch(() => {});
       clearLocalAccountifyState();
-      redirectToLogin('suspended');
+      redirectToLogin('suspended', requiresAdmin);
       return;
     }
+
+    const resolvedRole = (profile && profile.role) || 'student';
+    const isAdmin = resolvedRole === 'admin';
 
     async function signOut() {
       try {
         await supabase.auth.signOut();
       } finally {
         clearLocalAccountifyState();
-        window.location.replace('login.html?logged_out=1');
+        window.location.replace(requiresAdmin ? 'admin-login.html?logged_out=1' : 'login.html?logged_out=1');
       }
     }
 
     const authContext = {
       session,
-      user: session.user,
+      user: verifiedUser,
       profile,
+      role: resolvedRole,
+      isAdmin,
       isGuest: false,
       signOut
     };
@@ -111,7 +141,7 @@ async function guardProtectedPage() {
       const detail = e.detail || {};
       if (detail.persistToDb === false || !profile || profile.profileMissingInDb) return;
       try {
-        const { data: updated } = await updateOwnProfile(session.user.id, {
+        const { data: updated } = await updateOwnProfile(verifiedUser.id, {
           preferred_language: detail.language
         });
         if (updated) {
@@ -122,7 +152,7 @@ async function guardProtectedPage() {
       }
     });
 
-    if (requiresAdmin && (!profile || profile.role !== 'admin')) {
+    if (requiresAdmin && !isAdmin) {
       const deniedPanel = document.getElementById('adminAccessDenied');
       const adminWorkspace = document.getElementById('adminWorkspace');
       if (adminWorkspace) adminWorkspace.classList.add('hidden');
@@ -131,18 +161,23 @@ async function guardProtectedPage() {
 
     revealPage(authContext);
 
-    supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === 'SIGNED_OUT' || !nextSession) {
-        clearLocalAccountifyState();
-        window.location.replace('login.html?logged_out=1');
-      }
-    });
+    if (typeof supabase.auth.onAuthStateChange === 'function') {
+      supabase.auth.onAuthStateChange((event, nextSession) => {
+        if (event === 'SIGNED_OUT' || !nextSession) {
+          clearLocalAccountifyState();
+          window.location.replace(requiresAdmin ? 'admin-login.html?logged_out=1' : 'login.html?logged_out=1');
+        } else {
+          authContext.session = nextSession;
+          if (nextSession.user) authContext.user = nextSession.user;
+        }
+      });
+    }
   } catch (_) {
     if (allowGuest && !requiresAdmin) {
-      revealPage({ session: null, user: null, profile: null, isGuest: true, signOut: null });
+      revealPage({ session: null, user: null, profile: null, role: 'guest', isAdmin: false, isGuest: true, signOut: null });
       return;
     }
-    redirectToLogin('auth_required');
+    redirectToLogin('auth_required', requiresAdmin);
   }
 }
 

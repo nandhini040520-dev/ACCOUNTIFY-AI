@@ -1,0 +1,27 @@
+{
+  "name": "accountify-ai",
+  "version": "5.1.0",
+  "private": true,
+  "description": "Accountify AI — Bilingual AI Accountancy Education, Practice & Assessment Platform with Node.js/Express Backend and Supabase Integration",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "setup:admin": "node server/scripts/setup-admin.js",
+    "check:env": "node server/scripts/check-env.js",
+    "check:env:strict": "node server/scripts/check-env.js --strict",
+    "lint": "node server/scripts/lint.js",
+    "test": "node --test tests/phase3.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6-backend.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.4",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.1.0",
+    "multer": "^2.0.0"
+  }
+}

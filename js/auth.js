@@ -4,44 +4,84 @@
  */
 
 import {
+  ensureSupabaseInitialized,
   getSupabaseClient,
   isSupabaseConfigured,
+  isBackendServerAvailable,
   getConfigurationError,
-  saveRuntimeSupabaseConfig,
   testSupabaseConnection,
   REMEMBER_EMAIL_STORAGE_KEY,
   clearLocalAccountifyState
 } from './supabase-config.js';
 
-function initRuntimeSupabaseSetup(configBanner, feedbackEl) {
-  const urlInput = document.getElementById('cfgSupabaseUrl');
-  const keyInput = document.getElementById('cfgSupabaseKey');
-  const saveBtn = document.getElementById('cfgSaveConnectBtn');
-  if (!saveBtn || !urlInput || !keyInput) return;
+async function postAuthApi(path, body) {
+  if (!isBackendServerAvailable()) return null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+  try {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      signal: controller ? controller.signal : undefined
+    });
+    const json = await res.json().catch(() => null);
+    return { status: res.status, ok: res.ok, json };
+  } catch (_) {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
-  saveBtn.addEventListener('click', async () => {
-    const saveRes = saveRuntimeSupabaseConfig(urlInput.value, keyInput.value);
-    if (!saveRes.ok) {
-      setFeedback(feedbackEl, 'error', saveRes.error);
-      return;
+function resolvePostLoginRedirect(role, params) {
+  const explicit = params && typeof params.get === 'function' ? params.get('redirect') : '';
+  if (explicit) {
+    return getSafeRedirectTarget(explicit);
+  }
+  return role === 'admin' ? 'admin.html' : 'dashboard.html';
+}
+
+async function resolveUserRoleAndProfile(supabase, userId, initialProfile = null, initialRole = '') {
+  let profile = initialProfile || null;
+  let role = initialRole || (profile && profile.role) || '';
+
+  if (supabase && userId) {
+    if (!profile) {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('role, account_status, full_name')
+        .eq('id', userId)
+        .maybeSingle();
+      if (prof) profile = prof;
     }
 
-    setButtonLoading(saveBtn, true, 'Testing Connection...', 'Save & Connect Supabase');
-    const conn = await testSupabaseConnection();
-    setButtonLoading(saveBtn, false, 'Testing Connection...', 'Save & Connect Supabase');
-
-    if (!conn.ok) {
-      setFeedback(feedbackEl, 'error', conn.message);
-      return;
+    if (!role || role !== 'admin') {
+      const { data: roleRow } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (roleRow && roleRow.role === 'admin') {
+        role = 'admin';
+      } else if (!role && profile && profile.role) {
+        role = profile.role;
+      } else if (!role && roleRow && roleRow.role) {
+        role = roleRow.role;
+      }
     }
+  }
 
-    if (configBanner) configBanner.classList.add('hidden');
-    setFeedback(
-      feedbackEl,
-      'success',
-      `${conn.message} (Make sure you also ran supabase/schema.sql in your Supabase SQL Editor.)`
-    );
-  });
+  return { profile, role: role || 'student' };
+}
+
+async function verifyStartupBackendOrShowError(feedbackEl) {
+  const conn = await testSupabaseConnection();
+  if (!conn.ok) {
+    setFeedback(feedbackEl, 'error', conn.message || getConfigurationError());
+    return false;
+  }
+  return true;
 }
 
 function isValidEmail(email) {
@@ -206,11 +246,13 @@ function mapSupabaseAuthError(error) {
 }
 
 /**
- * Initializes login.html with Supabase signInWithPassword() and session auto-redirect.
+ * Initializes login.html (and landing quick-login) with synchronous event binding,
+ * input validation, loading spinner state, Supabase Auth, profile/role check, and redirect.
  */
-async function initLoginPage() {
+function initLoginPage() {
   const form = document.getElementById('loginForm');
-  if (!form) return;
+  if (!form || form.dataset.loginBound === '1') return;
+  form.dataset.loginBound = '1';
 
   const emailInput = document.getElementById('loginEmail');
   const passInput = document.getElementById('loginPassword');
@@ -219,14 +261,15 @@ async function initLoginPage() {
   const passErr = document.getElementById('loginPasswordError');
   const feedback = document.getElementById('loginFeedback');
   const submitBtn = document.getElementById('loginSubmitBtn');
-  const configBanner = document.getElementById('supabaseConfigBanner');
   const resendBtn = document.getElementById('resendConfirmBtn');
 
-  const params = new URLSearchParams(window.location.search);
-  const redirectTarget = getSafeRedirectTarget(params.get('redirect'));
-  const reason = params.get('reason');
+  if (submitBtn) submitBtn.disabled = false;
 
-  // Restore remembered email hint if saved
+  const params = new URLSearchParams(window.location.search);
+  const reason = params.get('reason');
+  const noAutoRedirect = form.hasAttribute('data-no-autoredirect');
+  const activeCta = document.getElementById('landingActiveSessionCta');
+
   try {
     const savedEmail = localStorage.getItem(REMEMBER_EMAIL_STORAGE_KEY);
     if (savedEmail && emailInput) {
@@ -237,59 +280,102 @@ async function initLoginPage() {
     // Ignore storage access errors
   }
 
-  initRuntimeSupabaseSetup(configBanner, feedback);
-
-  if (!isSupabaseConfigured()) {
-    if (configBanner) configBanner.classList.remove('hidden');
-    if (reason === 'config') {
-      setFeedback(feedback, 'info', getConfigurationError());
-    }
-  } else {
-    // If already authenticated, send student straight to destination
-    const supabase = getSupabaseClient();
-    const { data } = await supabase.auth.getSession();
-    if (data && data.session) {
-      window.location.replace(redirectTarget);
-      return;
-    }
-
-    if (params.get('confirmed') === '1') {
-      setFeedback(feedback, 'success', 'Email verified! Sign in with your email and password to access your student dashboard.');
-    } else if (params.get('reset') === '1') {
-      setFeedback(feedback, 'success', 'Your password has been updated. Sign in with your new password.');
-    } else if (params.get('logged_out') === '1') {
-      setFeedback(feedback, 'info', 'You have been signed out safely.');
-    } else if (reason === 'suspended') {
-      setFeedback(feedback, 'error', 'This account has been suspended by an administrator. Please contact support.');
-    } else if (reason === 'auth_required') {
-      setFeedback(feedback, 'info', 'Please sign in to access your Accountify AI student portal.');
-    }
-  }
-
   let isSubmitting = false;
+
+  // Run startup initialization & active session check asynchronously WITHOUT blocking submit listener binding
+  const startupPromise = (async () => {
+    try {
+      await ensureSupabaseInitialized();
+      const ready = await verifyStartupBackendOrShowError(feedback);
+
+      if (ready && isSupabaseConfigured()) {
+        const supabase = getSupabaseClient();
+        if (supabase && supabase.auth) {
+          const { data } = await supabase.auth.getSession();
+          if (data && data.session && data.session.user) {
+            let activeUser = data.session.user;
+            if (typeof supabase.auth.getUser === 'function') {
+              const { data: userData, error: userErr } = await supabase.auth.getUser(data.session.access_token);
+              if (userErr || !userData || !userData.user) {
+                await supabase.auth.signOut().catch(() => {});
+                clearLocalAccountifyState();
+                activeUser = null;
+              } else {
+                activeUser = userData.user;
+              }
+            }
+            if (activeUser) {
+              const { role } = await resolveUserRoleAndProfile(supabase, activeUser.id);
+              const target = resolvePostLoginRedirect(role, params);
+              if (!noAutoRedirect) {
+                window.location.replace(target);
+                return;
+              }
+              if (activeCta) {
+                activeCta.classList.remove('hidden');
+                const ctaLink = activeCta.querySelector('a');
+                if (ctaLink) {
+                  ctaLink.href = target;
+                  ctaLink.textContent = role === 'admin' ? 'Continue to Admin Dashboard →' : 'Continue to Student Dashboard →';
+                }
+              }
+              setFeedback(
+                feedback,
+                'info',
+                `Signed in as ${activeUser.email || 'student'}. Continue to your dashboard or sign in with another account.`
+              );
+            }
+          }
+        }
+
+        if (params.get('confirmed') === '1') {
+          setFeedback(feedback, 'success', 'Email verified! Sign in with your email and password to access your student dashboard.');
+        } else if (params.get('reset') === '1') {
+          setFeedback(feedback, 'success', 'Your password has been updated. Sign in with your new password.');
+        } else if (params.get('logged_out') === '1') {
+          setFeedback(feedback, 'info', 'You have been signed out safely.');
+        } else if (reason === 'suspended') {
+          setFeedback(feedback, 'error', 'This account has been suspended by an administrator. Please contact support.');
+        } else if (reason === 'auth_required') {
+          setFeedback(feedback, 'info', 'Please sign in to access your Accountify AI student portal.');
+        }
+      }
+    } catch (_) {
+      // Never block manual form submit if startup probe fails
+    }
+  })();
 
   if (resendBtn) {
     resendBtn.addEventListener('click', async () => {
-      const email = emailInput.value.trim();
+      const email = emailInput ? emailInput.value.trim() : '';
       if (!isValidEmail(email)) {
         setFieldError(emailInput, emailErr, 'Enter your registered email above before resending confirmation.');
         return;
       }
-      if (!isSupabaseConfigured()) {
-        setFeedback(feedback, 'error', getConfigurationError());
-        return;
-      }
       resendBtn.disabled = true;
       try {
-        const supabase = getSupabaseClient();
-        const { error } = await supabase.auth.resend({
-          type: 'signup',
-          email,
-          options: {
-            emailRedirectTo: new URL('login.html?confirmed=1', window.location.href).href
+        await startupPromise;
+        await ensureSupabaseInitialized();
+        if (!isSupabaseConfigured()) {
+          setFeedback(feedback, 'error', getConfigurationError());
+          return;
+        }
+        const emailRedirectTo = new URL('login.html?confirmed=1', window.location.href).href;
+        const apiRes = await postAuthApi('/api/auth/resend-verification', { email, emailRedirectTo });
+        if (apiRes) {
+          if (!apiRes.ok || !apiRes.json || !apiRes.json.ok) {
+            throw new Error((apiRes.json && apiRes.json.error && apiRes.json.error.message) || 'Could not resend verification email.');
           }
-        });
-        if (error) throw error;
+        } else {
+          const supabase = getSupabaseClient();
+          if (!supabase || !supabase.auth) throw new Error(getConfigurationError());
+          const { error } = await supabase.auth.resend({
+            type: 'signup',
+            email,
+            options: { emailRedirectTo }
+          });
+          if (error) throw error;
+        }
         setFeedback(feedback, 'success', `Confirmation email resent to ${email}. Please check your inbox and spam folder.`);
       } catch (err) {
         setFeedback(feedback, 'error', mapSupabaseAuthError(err));
@@ -306,14 +392,17 @@ async function initLoginPage() {
     if (resendBtn) resendBtn.classList.add('hidden');
     let valid = true;
 
-    if (!isValidEmail(emailInput.value)) {
+    const emailValue = emailInput ? emailInput.value.trim() : '';
+    const passwordValue = passInput ? passInput.value : '';
+
+    if (!isValidEmail(emailValue)) {
       setFieldError(emailInput, emailErr, 'Please enter a valid student email address.');
       valid = false;
     } else {
       setFieldError(emailInput, emailErr, '');
     }
 
-    if (!passInput.value) {
+    if (!passwordValue) {
       setFieldError(passInput, passErr, 'Please enter your password.');
       valid = false;
     } else {
@@ -325,30 +414,87 @@ async function initLoginPage() {
       return;
     }
 
-    if (!isSupabaseConfigured()) {
-      setFeedback(feedback, 'error', getConfigurationError());
-      return;
-    }
-
     isSubmitting = true;
     setButtonLoading(submitBtn, true, 'Signing In...', 'Sign In');
     setFeedback(feedback, '', '');
 
     try {
-      const supabase = getSupabaseClient();
-      const email = emailInput.value.trim();
-      const password = passInput.value;
+      await startupPromise;
+      await ensureSupabaseInitialized();
 
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-
-      if (!data || !data.session) {
-        throw new Error('No active session was returned. Please verify your email and try again.');
+      if (!isSupabaseConfigured()) {
+        throw new Error(getConfigurationError());
       }
+
+      const supabase = getSupabaseClient();
+      const apiRes = await postAuthApi('/api/auth/login', { email: emailValue, password: passwordValue });
+      let session = null;
+      let user = null;
+      let profile = null;
+      let role = 'student';
+
+      if (apiRes) {
+        if (!apiRes.ok || !apiRes.json || !apiRes.json.ok) {
+          const msg = (apiRes.json && apiRes.json.error && apiRes.json.error.message) || 'Authentication failed.';
+          if (resendBtn && apiRes.json && apiRes.json.unverified) {
+            resendBtn.classList.remove('hidden');
+          }
+          throw new Error(msg);
+        }
+        session = apiRes.json.session;
+        user = apiRes.json.user;
+        profile = apiRes.json.profile || null;
+        role = apiRes.json.role || (profile && profile.role) || '';
+
+        if (supabase && supabase.auth && session && session.access_token && session.refresh_token) {
+          await supabase.auth.setSession({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token
+          });
+        }
+
+        if (supabase && user && user.id && (!profile || !role)) {
+          const resolved = await resolveUserRoleAndProfile(supabase, user.id, profile, role);
+          profile = resolved.profile;
+          role = resolved.role;
+        }
+      } else {
+        if (!supabase || !supabase.auth) {
+          throw new Error('Authentication client failed to initialize. Reload the page and ensure local Supabase configuration is reachable.');
+        }
+
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: emailValue,
+          password: passwordValue
+        });
+        if (error) throw error;
+        if (!data || !data.session || !data.session.user) {
+          throw new Error('No active session was returned. Please verify your email and try again.');
+        }
+        session = data.session;
+        user = data.session.user;
+
+        const resolved = await resolveUserRoleAndProfile(supabase, user.id);
+        profile = resolved.profile;
+        role = resolved.role;
+
+        if (profile && profile.account_status === 'suspended') {
+          await supabase.auth.signOut();
+          throw new Error('Your account is currently suspended. Contact an administrator.');
+        }
+        await recordLoginEvent(supabase, user, role);
+      }
+
+      if (profile && profile.account_status === 'suspended') {
+        if (supabase && supabase.auth) await supabase.auth.signOut().catch(() => {});
+        throw new Error('Your account is currently suspended. Contact an administrator.');
+      }
+
+      role = role || (profile && profile.role) || 'student';
 
       try {
         if (rememberCheckbox && rememberCheckbox.checked) {
-          localStorage.setItem(REMEMBER_EMAIL_STORAGE_KEY, email);
+          localStorage.setItem(REMEMBER_EMAIL_STORAGE_KEY, emailValue);
         } else {
           localStorage.removeItem(REMEMBER_EMAIL_STORAGE_KEY);
         }
@@ -357,21 +503,15 @@ async function initLoginPage() {
       }
 
       clearLocalAccountifyState();
-      const { data: prof } = await supabase
-        .from('profiles')
-        .select('role, account_status')
-        .eq('id', data.session.user.id)
-        .maybeSingle();
-
-      if (prof && prof.account_status === 'suspended') {
-        await supabase.auth.signOut();
-        throw new Error('Your account is currently suspended. Contact an administrator.');
-      }
-
-      await recordLoginEvent(supabase, data.session.user, (prof && prof.role) || 'student');
-      setFeedback(feedback, 'success', 'Signed in successfully! Redirecting to your Student Dashboard...');
-
-      window.location.replace(redirectTarget);
+      const targetUrl = resolvePostLoginRedirect(role, params);
+      setFeedback(
+        feedback,
+        'success',
+        role === 'admin'
+          ? 'Administrator signed in! Redirecting to Admin Dashboard...'
+          : 'Signed in successfully! Redirecting to your Student Dashboard...'
+      );
+      window.location.replace(targetUrl);
     } catch (err) {
       const message = mapSupabaseAuthError(err);
       setFeedback(feedback, 'error', message);
@@ -388,9 +528,10 @@ async function initLoginPage() {
 /**
  * Initializes register.html with Supabase signUp(), confirm password, and metadata storage.
  */
-async function initRegisterPage() {
+function initRegisterPage() {
   const form = document.getElementById('registerForm');
-  if (!form) return;
+  if (!form || form.dataset.registerBound === '1') return;
+  form.dataset.registerBound = '1';
 
   const nameInput = document.getElementById('regName');
   const emailInput = document.getElementById('regEmail');
@@ -404,21 +545,27 @@ async function initRegisterPage() {
   const semesterInput = document.getElementById('regSemester');
   const feedback = document.getElementById('registerFeedback');
   const submitBtn = document.getElementById('registerSubmitBtn');
-  const configBanner = document.getElementById('supabaseConfigBanner');
 
+  if (submitBtn) submitBtn.disabled = false;
   wirePasswordStrengthMeter('regPassword', 'regStrengthMeter', 'regStrengthLabel');
-  initRuntimeSupabaseSetup(configBanner, feedback);
 
-  if (!isSupabaseConfigured()) {
-    if (configBanner) configBanner.classList.remove('hidden');
-  } else {
-    const supabase = getSupabaseClient();
-    const { data } = await supabase.auth.getSession();
-    if (data && data.session) {
-      window.location.replace('dashboard.html');
-      return;
+  const startupPromise = (async () => {
+    try {
+      await ensureSupabaseInitialized();
+      const ready = await verifyStartupBackendOrShowError(feedback);
+      if (ready && isSupabaseConfigured()) {
+        const supabase = getSupabaseClient();
+        if (supabase && supabase.auth) {
+          const { data } = await supabase.auth.getSession();
+          if (data && data.session) {
+            window.location.replace('dashboard.html');
+          }
+        }
+      }
+    } catch (_) {
+      // Non-blocking startup initialization
     }
-  }
+  })();
 
   let isSubmitting = false;
 
@@ -452,57 +599,86 @@ async function initRegisterPage() {
       return;
     }
 
-    if (!isSupabaseConfigured()) {
-      setFeedback(feedback, 'error', getConfigurationError());
-      return;
-    }
-
     isSubmitting = true;
     setButtonLoading(submitBtn, true, 'Creating Account...', 'Create Account');
     setFeedback(feedback, '', '');
 
     try {
+      await startupPromise;
+      await ensureSupabaseInitialized();
+      if (!isSupabaseConfigured()) {
+        throw new Error(getConfigurationError());
+      }
+
       const supabase = getSupabaseClient();
       const email = emailInput.value.trim();
       const password = passInput.value;
       const currentLang = (window.AccountifyI18n && window.AccountifyI18n.getLanguage()) || 'en';
-      const metadata = {
-        full_name: nameInput.value.trim(),
-        college_name: collegeInput.value.trim(),
-        learner_category: categoryInput ? categoryInput.value : 'college',
-        degree: degreeInput.value,
-        department: deptInput ? deptInput.value.trim() : '',
-        academic_year: yearInput.value,
-        current_semester: semesterInput ? semesterInput.value : '',
-        preferred_language: currentLang
-      };
+      const emailRedirectTo = new URL('login.html?confirmed=1', window.location.href).href;
 
-      const { data, error } = await supabase.auth.signUp({
+      const apiRes = await postAuthApi('/api/auth/register', {
+        fullName: nameInput.value.trim(),
         email,
         password,
-        options: {
-          data: metadata,
-          emailRedirectTo: new URL('login.html?confirmed=1', window.location.href).href
-        }
+        confirmPassword: confirmInput.value,
+        collegeName: collegeInput.value.trim(),
+        degree: degreeInput.value,
+        department: deptInput ? deptInput.value.trim() : '',
+        academicYear: yearInput.value,
+        currentSemester: semesterInput ? semesterInput.value : '',
+        preferredLanguage: currentLang,
+        emailRedirectTo
       });
 
-      if (error) throw error;
+      if (apiRes) {
+        if (!apiRes.ok || !apiRes.json || !apiRes.json.ok) {
+          throw new Error((apiRes.json && apiRes.json.error && apiRes.json.error.message) || 'Registration failed.');
+        }
+        if (apiRes.json.session && supabase && apiRes.json.session.access_token) {
+          await supabase.auth.setSession({
+            access_token: apiRes.json.session.access_token,
+            refresh_token: apiRes.json.session.refresh_token
+          });
+          clearLocalAccountifyState();
+          setFeedback(feedback, 'success', 'Account and student profile created! Redirecting to your dashboard...');
+          window.location.replace('dashboard.html');
+          return;
+        }
+      } else {
+        const metadata = {
+          full_name: nameInput.value.trim(),
+          college_name: collegeInput.value.trim(),
+          learner_category: categoryInput ? categoryInput.value : 'college',
+          degree: degreeInput.value,
+          department: deptInput ? deptInput.value.trim() : '',
+          academic_year: yearInput.value,
+          current_semester: semesterInput ? semesterInput.value : '',
+          preferred_language: currentLang
+        };
 
-      // Supabase returns empty identities when email confirmation is enabled and account already exists
-      if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        setFeedback(
-          feedback,
-          'info',
-          'An account with this email may already exist. Try signing in or resetting your password.'
-        );
-        return;
-      }
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: metadata, emailRedirectTo }
+        });
 
-      if (data && data.session) {
-        clearLocalAccountifyState();
-        setFeedback(feedback, 'success', 'Account and student profile created! Redirecting to your dashboard...');
-        window.location.replace('dashboard.html');
-        return;
+        if (error) throw error;
+
+        if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setFeedback(
+            feedback,
+            'info',
+            'An account with this email may already exist. Try signing in or resetting your password.'
+          );
+          return;
+        }
+
+        if (data && data.session) {
+          clearLocalAccountifyState();
+          setFeedback(feedback, 'success', 'Account and student profile created! Redirecting to your dashboard...');
+          window.location.replace('dashboard.html');
+          return;
+        }
       }
 
       form.reset();
@@ -530,17 +706,24 @@ async function initRegisterPage() {
  */
 function initForgotPasswordPage() {
   const form = document.getElementById('forgotPasswordForm');
-  if (!form) return;
+  if (!form || form.dataset.forgotBound === '1') return;
+  form.dataset.forgotBound = '1';
 
   const emailInput = document.getElementById('forgotEmail');
   const emailErr = document.getElementById('forgotEmailError');
   const feedback = document.getElementById('forgotFeedback');
   const submitBtn = document.getElementById('forgotSubmitBtn');
-  const configBanner = document.getElementById('supabaseConfigBanner');
 
-  if (!isSupabaseConfigured() && configBanner) {
-    configBanner.classList.remove('hidden');
-  }
+  if (submitBtn) submitBtn.disabled = false;
+
+  const startupPromise = (async () => {
+    try {
+      await ensureSupabaseInitialized();
+      await verifyStartupBackendOrShowError(feedback);
+    } catch (_) {
+      // Ignore startup probe errors
+    }
+  })();
 
   let isSubmitting = false;
 
@@ -555,22 +738,31 @@ function initForgotPasswordPage() {
     }
     setFieldError(emailInput, emailErr, '');
 
-    if (!isSupabaseConfigured()) {
-      setFeedback(feedback, 'error', getConfigurationError());
-      return;
-    }
-
     isSubmitting = true;
     setButtonLoading(submitBtn, true, 'Sending Reset Link...', 'Send Password Reset Link');
     setFeedback(feedback, '', '');
 
     try {
-      const supabase = getSupabaseClient();
+      await startupPromise;
+      await ensureSupabaseInitialized();
+      if (!isSupabaseConfigured()) {
+        throw new Error(getConfigurationError());
+      }
+
       const email = emailInput.value.trim();
       const redirectTo = new URL('reset-password.html', window.location.href).href;
+      const apiRes = await postAuthApi('/api/auth/forgot-password', { email, redirectTo });
 
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) throw error;
+      if (apiRes) {
+        if (!apiRes.ok || !apiRes.json || !apiRes.json.ok) {
+          throw new Error((apiRes.json && apiRes.json.error && apiRes.json.error.message) || 'Password reset request failed.');
+        }
+      } else {
+        const supabase = getSupabaseClient();
+        if (!supabase || !supabase.auth) throw new Error(getConfigurationError());
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw error;
+      }
 
       setFeedback(
         feedback,
@@ -589,9 +781,10 @@ function initForgotPasswordPage() {
 /**
  * Initializes reset-password.html and handles Supabase recovery links.
  */
-async function initResetPasswordPage() {
+function initResetPasswordPage() {
   const form = document.getElementById('resetPasswordForm');
-  if (!form) return;
+  if (!form || form.dataset.resetBound === '1') return;
+  form.dataset.resetBound = '1';
 
   const newPassInput = document.getElementById('resetNewPassword');
   const confirmPassInput = document.getElementById('resetConfirmPassword');
@@ -601,18 +794,12 @@ async function initResetPasswordPage() {
   const submitBtn = document.getElementById('resetSubmitBtn');
   const recoveryStatusBanner = document.getElementById('recoveryStatusBanner');
   const requestNewLinkWrap = document.getElementById('requestNewLinkWrap');
-  const configBanner = document.getElementById('supabaseConfigBanner');
 
   wirePasswordStrengthMeter('resetNewPassword', 'resetStrengthMeter', 'resetStrengthLabel');
 
-  if (!isSupabaseConfigured()) {
-    if (configBanner) configBanner.classList.remove('hidden');
-    if (submitBtn) submitBtn.disabled = true;
-    return;
-  }
-
-  const supabase = getSupabaseClient();
   let recoveryReady = false;
+  let activeSupabase = null;
+  let isSubmitting = false;
 
   function enableRecoveryForm(message) {
     recoveryReady = true;
@@ -634,47 +821,9 @@ async function initResetPasswordPage() {
     }
   }
 
-  // Check for explicit error parameters returned by Supabase in query or hash
-  const searchParams = new URLSearchParams(window.location.search);
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  const urlError = searchParams.get('error_description') || hashParams.get('error_description');
-
-  if (urlError) {
-    showInvalidRecovery(`Recovery link error: ${urlError}`);
-    return;
-  }
-
-  // Listen for recovery auth event fired during URL token/code exchange
-  supabase.auth.onAuthStateChange((event, session) => {
-    if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session) {
-      enableRecoveryForm('Recovery link verified. Enter and confirm your new password below.');
-    }
-  });
-
-  // Also check if Supabase already established the recovery session during client initialization
-  const { data } = await supabase.auth.getSession();
-  if (data && data.session) {
-    enableRecoveryForm('Recovery session verified. Choose a strong new password below.');
-  } else if (!searchParams.has('code') && !hashParams.has('access_token')) {
-    showInvalidRecovery('No active password reset session found. Please request a fresh reset link from Forgot Password.');
-  } else {
-    // Allow brief window for PKCE code exchange to finish
-    setTimeout(async () => {
-      if (recoveryReady) return;
-      const retry = await supabase.auth.getSession();
-      if (retry.data && retry.data.session) {
-        enableRecoveryForm('Recovery link verified. Enter and confirm your new password below.');
-      } else {
-        showInvalidRecovery('This password reset link is invalid or has expired. Please request a new reset email.');
-      }
-    }, 1200);
-  }
-
-  let isSubmitting = false;
-
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (isSubmitting || !recoveryReady) return;
+    if (isSubmitting || !recoveryReady || !activeSupabase || !activeSupabase.auth) return;
 
     const strength = evaluatePasswordStrength(newPassInput.value);
     let valid = true;
@@ -707,7 +856,7 @@ async function initResetPasswordPage() {
     setFeedback(feedback, '', '');
 
     try {
-      const { error } = await supabase.auth.updateUser({
+      const { error } = await activeSupabase.auth.updateUser({
         password: newPassInput.value
       });
       if (error) throw error;
@@ -718,7 +867,7 @@ async function initResetPasswordPage() {
         'Password updated successfully! Redirecting to sign in with your new password...'
       );
 
-      await supabase.auth.signOut();
+      await activeSupabase.auth.signOut();
       setTimeout(() => {
         window.location.replace('login.html?reset=1');
       }, 900);
@@ -729,15 +878,68 @@ async function initResetPasswordPage() {
       setButtonLoading(submitBtn, false, 'Updating Password...', 'Update Password');
     }
   });
+
+  (async () => {
+    try {
+      await ensureSupabaseInitialized();
+      if (!isSupabaseConfigured()) {
+        setFeedback(feedback, 'error', getConfigurationError());
+        if (submitBtn) submitBtn.disabled = true;
+        return;
+      }
+
+      const supabase = getSupabaseClient();
+      activeSupabase = supabase;
+      if (!supabase || !supabase.auth) {
+        showInvalidRecovery('Authentication client could not initialize. Please reload the page.');
+        return;
+      }
+
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const urlError = searchParams.get('error_description') || hashParams.get('error_description');
+
+      if (urlError) {
+        showInvalidRecovery(`Recovery link error: ${urlError}`);
+        return;
+      }
+
+      supabase.auth.onAuthStateChange((event, session) => {
+        if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session) {
+          enableRecoveryForm('Recovery link verified. Enter and confirm your new password below.');
+        }
+      });
+
+      const { data } = await supabase.auth.getSession();
+      if (data && data.session) {
+        enableRecoveryForm('Recovery session verified. Choose a strong new password below.');
+      } else if (!searchParams.has('code') && !hashParams.has('access_token')) {
+        showInvalidRecovery('No active password reset session found. Please request a fresh reset link from Forgot Password.');
+      } else {
+        setTimeout(async () => {
+          if (recoveryReady) return;
+          const retry = await supabase.auth.getSession();
+          if (retry.data && retry.data.session) {
+            enableRecoveryForm('Recovery link verified. Enter and confirm your new password below.');
+          } else {
+            showInvalidRecovery('This password reset link is invalid or has expired. Please request a new reset email.');
+          }
+        }, 1200);
+      }
+    } catch (err) {
+      showInvalidRecovery(mapSupabaseAuthError(err));
+    }
+  })();
 }
 
 /**
  * Initializes admin-login.html with Supabase Auth + strict profiles.role === 'admin' check.
  * Never hardcodes passwords anywhere in frontend code.
  */
-async function initAdminLoginPage() {
+function initAdminLoginPage() {
   const form = document.getElementById('adminLoginForm');
-  if (!form) return;
+  if (!form || form.dataset.adminBound === '1') return;
+  form.dataset.adminBound = '1';
 
   const emailInput = document.getElementById('adminEmail');
   const passInput = document.getElementById('adminPassword');
@@ -745,32 +947,36 @@ async function initAdminLoginPage() {
   const passErr = document.getElementById('adminPasswordError');
   const feedback = document.getElementById('adminLoginFeedback');
   const submitBtn = document.getElementById('adminLoginSubmitBtn');
-  const configBanner = document.getElementById('supabaseConfigBanner');
 
-  initRuntimeSupabaseSetup(configBanner, feedback);
+  if (submitBtn) submitBtn.disabled = false;
 
-  if (!isSupabaseConfigured()) {
-    if (configBanner) configBanner.classList.remove('hidden');
-  } else {
-    const supabase = getSupabaseClient();
-    const { data } = await supabase.auth.getSession();
-    if (data && data.session) {
-      const { data: prof } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', data.session.user.id)
-        .maybeSingle();
-      if (prof && prof.role === 'admin') {
-        window.location.replace('admin.html');
-        return;
+  const startupPromise = (async () => {
+    try {
+      await ensureSupabaseInitialized();
+      const ready = await verifyStartupBackendOrShowError(feedback);
+
+      if (ready && isSupabaseConfigured()) {
+        const supabase = getSupabaseClient();
+        if (supabase && supabase.auth) {
+          const { data } = await supabase.auth.getSession();
+          if (data && data.session && data.session.user) {
+            const { role } = await resolveUserRoleAndProfile(supabase, data.session.user.id);
+            if (role === 'admin') {
+              window.location.replace('admin.html');
+              return;
+            }
+            setFeedback(
+              feedback,
+              'error',
+              `Signed in as ${data.session.user.email} (student role). Administrator role is required to enter Admin Dashboard.`
+            );
+          }
+        }
       }
-      setFeedback(
-        feedback,
-        'error',
-        `Signed in as ${data.session.user.email} (student role). Administrator role is required to enter Admin Dashboard.`
-      );
+    } catch (_) {
+      // Never block form binding if startup check fails
     }
-  }
+  })();
 
   let isSubmitting = false;
 
@@ -779,7 +985,9 @@ async function initAdminLoginPage() {
     if (isSubmitting) return;
 
     let valid = true;
-    const email = emailInput.value.trim();
+    const email = emailInput ? emailInput.value.trim() : '';
+    const passwordValue = passInput ? passInput.value : '';
+
     if (!isValidEmail(email)) {
       setFieldError(emailInput, emailErr, 'Enter a valid administrator email address.');
       valid = false;
@@ -787,7 +995,7 @@ async function initAdminLoginPage() {
       setFieldError(emailInput, emailErr, '');
     }
 
-    if (!passInput.value) {
+    if (!passwordValue) {
       setFieldError(passInput, passErr, 'Enter your administrator password.');
       valid = false;
     } else {
@@ -799,33 +1007,52 @@ async function initAdminLoginPage() {
       return;
     }
 
-    if (!isSupabaseConfigured()) {
-      setFeedback(feedback, 'error', getConfigurationError());
-      return;
-    }
-
     isSubmitting = true;
     setButtonLoading(submitBtn, true, 'Verifying Admin Role...', 'Verify & Open Admin Dashboard');
     setFeedback(feedback, '', '');
 
     try {
+      await startupPromise;
+      await ensureSupabaseInitialized();
+      if (!isSupabaseConfigured()) {
+        throw new Error(getConfigurationError());
+      }
+
       const supabase = getSupabaseClient();
+      const apiRes = await postAuthApi('/api/auth/admin-login', { email, password: passwordValue });
+
+      if (apiRes) {
+        if (!apiRes.ok || !apiRes.json || !apiRes.json.ok) {
+          throw new Error((apiRes.json && apiRes.json.error && apiRes.json.error.message) || 'Administrator verification failed.');
+        }
+        const session = apiRes.json.session;
+        if (supabase && supabase.auth && session && session.access_token && session.refresh_token) {
+          await supabase.auth.setSession({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token
+          });
+        }
+        setFeedback(feedback, 'success', 'Administrator verified! Opening Admin Dashboard...');
+        window.location.replace('admin.html');
+        return;
+      }
+
+      if (!supabase || !supabase.auth) {
+        throw new Error('Authentication client failed to initialize. Please reload the page.');
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
-        password: passInput.value
+        password: passwordValue
       });
       if (error) throw error;
       if (!data || !data.session || !data.session.user) {
         throw new Error('Authentication did not return a valid session.');
       }
 
-      const { data: prof, error: profErr } = await supabase
-        .from('profiles')
-        .select('role, account_status')
-        .eq('id', data.session.user.id)
-        .maybeSingle();
+      const { profile: resolvedProf, role: resolvedRole } = await resolveUserRoleAndProfile(supabase, data.session.user.id);
 
-      if (profErr || !prof || prof.role !== 'admin') {
+      if (resolvedRole !== 'admin') {
         await supabase.auth.signOut();
         setFeedback(
           feedback,
@@ -835,7 +1062,12 @@ async function initAdminLoginPage() {
         return;
       }
 
-      // Secondary server-side verification via SECURITY DEFINER RPC (public.is_admin())
+      if (resolvedProf && resolvedProf.account_status === 'suspended') {
+        await supabase.auth.signOut();
+        setFeedback(feedback, 'error', 'Administrator account is suspended.');
+        return;
+      }
+
       const { error: rpcErr } = await supabase.rpc('admin_get_platform_stats');
       if (rpcErr && /forbidden|permission|denied/i.test(String(rpcErr.message || ''))) {
         await supabase.auth.signOut();
@@ -844,12 +1076,6 @@ async function initAdminLoginPage() {
           'error',
           'Server role verification failed. Only active administrators verified in PostgreSQL may sign in here.'
         );
-        return;
-      }
-
-      if (prof.account_status === 'suspended') {
-        await supabase.auth.signOut();
-        setFeedback(feedback, 'error', 'Administrator account is suspended.');
         return;
       }
 
@@ -865,12 +1091,19 @@ async function initAdminLoginPage() {
   });
 }
 
-// Initialize matching auth view automatically
-if (window.AccountifyUI && typeof window.AccountifyUI.initPasswordToggles === 'function') {
-  window.AccountifyUI.initPasswordToggles();
+function bootAuthFlows() {
+  if (window.AccountifyUI && typeof window.AccountifyUI.initPasswordToggles === 'function') {
+    window.AccountifyUI.initPasswordToggles();
+  }
+  initLoginPage();
+  initAdminLoginPage();
+  initRegisterPage();
+  initForgotPasswordPage();
+  initResetPasswordPage();
 }
-initLoginPage();
-initAdminLoginPage();
-initRegisterPage();
-initForgotPasswordPage();
-initResetPasswordPage();
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootAuthFlows, { once: true });
+} else {
+  bootAuthFlows();
+}

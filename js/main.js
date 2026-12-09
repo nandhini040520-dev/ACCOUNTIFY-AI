@@ -359,7 +359,8 @@ window.AccountifyUI = (function () {
     if (closeBtn) {
       closeBtn.addEventListener('click', () => setSidebarOpen(false));
     }
-    if (backdropEl) {
+    if (backdropEl && !backdropEl.dataset.bound) {
+      backdropEl.dataset.bound = '1';
       backdropEl.addEventListener('click', () => setSidebarOpen(false));
     }
 
@@ -434,6 +435,11 @@ window.AccountifyUI = (function () {
     menuBtn.addEventListener('click', () => toggleDrawer());
     drawer.querySelectorAll('a').forEach((link) => {
       link.addEventListener('click', () => toggleDrawer(false));
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && drawer.classList.contains('open')) {
+        toggleDrawer(false);
+      }
     });
   }
 
