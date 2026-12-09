@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 30,
+      "includeFiles": "node_modules/@supabase/supabase-js/dist/umd/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/vendor/supabase-js.min.js", "destination": "/api/index.mjs" },
+    { "source": "/server/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/supabase/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/tests/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/.env(.*)", "destination": "/api/index.mjs" },
+    { "source": "/vercel.json", "destination": "/api/index.mjs" },
+    { "source": "/railway.json", "destination": "/api/index.mjs" },
+    { "source": "/render.yaml", "destination": "/api/index.mjs" },
+    { "source": "/Procfile", "destination": "/api/index.mjs" },
+    { "source": "/package.json", "destination": "/api/index.mjs" },
+    { "source": "/package-lock.json", "destination": "/api/index.mjs" }
+  ]
+}

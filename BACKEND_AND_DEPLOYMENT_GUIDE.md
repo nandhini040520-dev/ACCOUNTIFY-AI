@@ -126,10 +126,9 @@ npm start
 
 ---
 
-## 8. 24/7 Cloud Hosting Options (Express + Supabase)
+## 8. 24/7 Cloud Hosting Options (Vercel Serverless + Express & Railway)
 
-Because Accountify AI runs a stateful Express API server (`node server/index.js`) rather than pure static HTML alone, use a persistent Node runtime for true 24/7 availability:
-
-- **Railway (Recommended 24/7 Node Hosting):** Included [`railway.json`](railway.json) and [`Procfile`](Procfile) run `npm start` (`0.0.0.0:$PORT`) continuously with health checks on `/api/live`. Connect your GitHub repo (`nandhini040520-dev/ACCOUNTIFY-AI`), set the environment variables in Railway Variables, and check `/api/health` once live.
+- **Vercel Full-Stack Serverless (Frontend + Express API + 24/7 Edge):** Included [`vercel.json`](vercel.json) and [`api/index.mjs`](api/index.mjs) deploy the static HTML/CSS/JS frontend onto Vercel's Edge CDN while running every `/api/*` endpoint and `/vendor/supabase-js.min.js` on Vercel Node Serverless Functions without idle sleep. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `AI_PROVIDER`, `GEMINI_MODEL`, `ADMIN_EMAIL`, and `CORS_ORIGIN` in **Vercel Project Settings → Environment Variables** (Production, Preview, and Development).
+- **Railway (Persistent 24/7 Node Runtime):** Included [`railway.json`](railway.json) and [`Procfile`](Procfile) run `npm start` (`0.0.0.0:$PORT`) continuously with health checks on `/api/live`. Connect your GitHub repo (`nandhini040520-dev/ACCOUNTIFY-AI`), set the environment variables in Railway Variables, and check `/api/health` once live.
 - **Render (Blueprint Ready):** Included [`render.yaml`](render.yaml) configures the Express Web Service (`npm install` / `npm start`, liveness `/api/live`, graceful `SIGTERM`). *(Note: Render Free instances spin down after 15 min idle; paid Starter plan keeps the process warm 24/7.)*
 - **VPS / Ubuntu + PM2:** Clone repo, create `.env`, run `npm install`, then `pm2 start server/index.js --name accountify-ai && pm2 save`.

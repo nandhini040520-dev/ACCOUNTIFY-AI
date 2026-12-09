@@ -8,6 +8,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { getServerConfig } from './config/env.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createHealthRouter } from './routes/health.js';
@@ -21,6 +22,8 @@ import { createAiRouter } from './routes/ai.js';
 import { createExamsRouter } from './routes/exams.js';
 import { createAdminRouter } from './routes/admin.js';
 
+const require = createRequire(import.meta.url);
+
 const BLOCKED_STATIC_PREFIXES = [
   '/server',
   '/supabase',
@@ -32,6 +35,8 @@ const BLOCKED_STATIC_PREFIXES = [
   '/package-lock.json',
   '/render.yaml',
   '/railway.json',
+  '/vercel.json',
+  '/api/index.mjs',
   '/procfile'
 ];
 
@@ -45,8 +50,14 @@ export function createApp(deps = {}) {
     crossOriginEmbedderPolicy: false
   }));
 
+  const vercelOrigins = [
+    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
+    process.env.VERCEL_BRANCH_URL && `https://${process.env.VERCEL_BRANCH_URL}`,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  ].filter(Boolean);
+
   const allowedOrigins = cfg.corsOrigin
-    ? cfg.corsOrigin.split(',').map((o) => o.trim()).filter(Boolean)
+    ? [...new Set([...cfg.corsOrigin.split(',').map((o) => o.trim()).filter(Boolean), ...vercelOrigins])]
     : null;
 
   app.use(cors({
@@ -75,9 +86,15 @@ export function createApp(deps = {}) {
   app.use('/api/admin', createAdminRouter(authMiddleware));
 
   // Serve prebuilt browser UMD bundle locally so auth never stalls on external CDNs
+  let vendorBundlePath = path.join(cfg.rootDir, 'node_modules', '@supabase', 'supabase-js', 'dist', 'umd', 'supabase.js');
+  try {
+    vendorBundlePath = require.resolve('@supabase/supabase-js/dist/umd/supabase.js');
+  } catch (_) {
+    // Fallback to repository root node_modules path
+  }
   app.get('/vendor/supabase-js.min.js', (_req, res) => {
     res.type('application/javascript');
-    res.sendFile(path.join(cfg.rootDir, 'node_modules', '@supabase', 'supabase-js', 'dist', 'umd', 'supabase.js'));
+    res.sendFile(vendorBundlePath);
   });
 
   // Protect backend & secret files from static HTTP access

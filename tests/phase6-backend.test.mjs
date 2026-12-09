@@ -941,10 +941,17 @@ test('8. Admin Panel Login Flow (admin-login.html), Admin API Authorization & 24
   assert.equal(liveRes.status, 200);
   assert.equal((await liveRes.json()).ok, true);
 
-  for (const infraPath of ['/render.yaml', '/railway.json', '/procfile']) {
+  for (const infraPath of ['/render.yaml', '/railway.json', '/vercel.json', '/api/index.mjs', '/procfile']) {
     const blocked = await dispatchApp(app, { url: infraPath });
     assert.equal(blocked.status, 404, `${infraPath} must stay blocked (404)`);
   }
+
+  const vercelJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  assert.ok(Array.isArray(vercelJson.rewrites) && vercelJson.rewrites.some((r) => r.source === '/api/(.*)' && r.destination === '/api/index.mjs'));
+  const { default: vercelApp } = await import('../api/index.mjs');
+  const vercelLive = await dispatchApp(vercelApp, { url: '/api/live' });
+  assert.equal(vercelLive.status, 200);
+  assert.equal((await vercelLive.json()).ok, true);
 
   // Exercise actual frontend adminLoginForm in js/auth.js
   const prevDescriptors = {};

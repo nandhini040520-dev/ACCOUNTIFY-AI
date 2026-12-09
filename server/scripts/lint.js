@@ -32,7 +32,8 @@ function walkJsFiles(dir) {
 
 const jsFiles = [
   ...walkJsFiles(path.join(ROOT, 'js')),
-  ...walkJsFiles(path.join(ROOT, 'server'))
+  ...walkJsFiles(path.join(ROOT, 'server')),
+  ...(fs.existsSync(path.join(ROOT, 'api', 'index.mjs')) ? [path.join(ROOT, 'api', 'index.mjs')] : [])
 ];
 
 for (const file of jsFiles) {

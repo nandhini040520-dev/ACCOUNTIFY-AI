@@ -131,6 +131,8 @@ accountancy ai/
       ai-practice-evaluator/
       ai-exam-evaluator/
       ai-paper-extractor/
+  api/
+    index.mjs
   server/
     app.js
     index.js
@@ -159,6 +161,7 @@ accountancy ai/
   Procfile
   railway.json
   render.yaml
+  vercel.json
   README.md
   BACKEND_AND_DEPLOYMENT_GUIDE.md
   GEMINI_SETUP_README.md
