@@ -2,37 +2,22 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "buildCommand": "npm run build",
-  "outputDirectory": ".",
+  "outputDirectory": "public",
   "functions": {
     "api/index.mjs": {
       "maxDuration": 30,
       "includeFiles": "{node_modules/@supabase/supabase-js/dist/umd/**,server/generated-ai/**}",
-      "excludeFiles": "{tests,images,supabase}/**"
+      "excludeFiles": "{tests,images,supabase,public}/**"
     }
   },
-  "routes": [
+  "rewrites": [
     {
-      "src": "^/api/(.*)",
-      "dest": "/api/index.mjs?__path=/api/$1"
+      "source": "/api/(.*)",
+      "destination": "/api/index.mjs?__path=/api/$1"
     },
     {
-      "src": "^/vendor/supabase-js\\.min\\.js$",
-      "dest": "/api/index.mjs?__path=/vendor/supabase-js.min.js"
-    },
-    {
-      "src": "^/(?:server|supabase|tests|images|\\.git)(?:/.*)?$",
-      "dest": "/api/index.mjs?__path=/__blocked"
-    },
-    {
-      "src": "^/\\.env.*",
-      "dest": "/api/index.mjs?__path=/__blocked"
-    },
-    {
-      "src": "^/(?:package\\.json|package-lock\\.json|vercel\\.json|railway\\.json|render\\.yaml|Procfile)$",
-      "dest": "/api/index.mjs?__path=/__blocked"
-    },
-    {
-      "handle": "filesystem"
+      "source": "/vendor/supabase-js.min.js",
+      "destination": "/api/index.mjs?__path=/vendor/supabase-js.min.js"
     }
   ]
 }

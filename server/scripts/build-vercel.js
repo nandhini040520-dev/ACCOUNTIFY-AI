@@ -1,8 +1,11 @@
 /**
- * Accountify AI — Build-Time Edge Handler Transpiler for Node/Vercel Deployment
- * Strips TypeScript annotations from shared Deno Edge Function handlers into
- * clean Node ESM (`.mjs`) modules inside `server/generated-ai/` using Node's
- * built-in `stripTypeScriptTypes` (zero extra dependencies, single source of truth).
+ * Accountify AI — Build-Time Vercel Asset & Edge Handler Builder
+ * 1. Strips TypeScript annotations from shared Deno Edge Function handlers into
+ *    clean Node ESM (`.mjs`) modules inside `server/generated-ai/` using Node's
+ *    built-in `stripTypeScriptTypes`.
+ * 2. Copies ONLY safe public frontend files (`*.html`, `css/`, `js/`, `assets/`)
+ *    into `public/` (`outputDirectory`) so `server/`, `supabase/`, `.env*`, and
+ *    infra manifests are never exposed as static files on Vercel CDN.
  */
 
 import fs from 'node:fs';
@@ -15,6 +18,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '../..');
 const SRC_ROOT = path.join(ROOT, 'supabase', 'functions');
 const OUT_ROOT = path.join(ROOT, 'server', 'generated-ai');
+const PUBLIC_OUT = path.join(ROOT, 'public');
 
 const TARGET_FILES = [
   '_shared/accounting-validator.ts',
@@ -53,7 +57,28 @@ export function buildServerAiModules() {
     count += 1;
   }
 
-  console.log(`[Accountify AI Build] Generated ${count} Node ESM AI modules in server/generated-ai/.`);
+  // Copy strictly safe static web files into `public/` for Vercel CDN serving
+  fs.rmSync(PUBLIC_OUT, { recursive: true, force: true });
+  fs.mkdirSync(PUBLIC_OUT, { recursive: true });
+
+  let staticFilesCopied = 0;
+  for (const entry of fs.readdirSync(ROOT, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.html')) {
+      fs.copyFileSync(path.join(ROOT, entry.name), path.join(PUBLIC_OUT, entry.name));
+      staticFilesCopied += 1;
+    }
+  }
+  for (const dirName of ['css', 'js', 'assets']) {
+    const srcDir = path.join(ROOT, dirName);
+    if (fs.existsSync(srcDir)) {
+      fs.cpSync(srcDir, path.join(PUBLIC_OUT, dirName), { recursive: true });
+      staticFilesCopied += 1;
+    }
+  }
+
+  console.log(
+    `[Accountify AI Build] Generated ${count} Node ESM AI modules in server/generated-ai/ and staged ${staticFilesCopied} static entries in public/.`
+  );
   return count;
 }
 

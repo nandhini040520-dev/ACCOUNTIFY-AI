@@ -20,6 +20,7 @@ node_modules/
 dist/
 build/
 out/
+public/
 .cache/
 server/generated-ai/
 .tmp/
