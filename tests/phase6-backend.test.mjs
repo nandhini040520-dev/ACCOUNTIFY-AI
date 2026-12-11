@@ -1250,3 +1250,37 @@ test('9. Protected Routes Enforce Server-Validated getUser(), Admin Route Redire
     });
   }
 });
+
+test('10. verifySupabaseHealth treats anon permission denied on learning_subjects as healthy when service_role is absent, but flags invalid service_role keys', async () => {
+  const { verifySupabaseHealth } = await import('../server/lib/supabase.js');
+
+  const makeMockClient = (dbResult) => ({
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null })
+    },
+    from: () => ({
+      select: () => ({
+        limit: async () => dbResult
+      })
+    })
+  });
+
+  // Case A: Only anon/publishable key present (e.g. Vercel without SUPABASE_SERVICE_ROLE_KEY)
+  const anonOnly = await verifySupabaseHealth({
+    getConfig: () => ({ hasSupabasePublic: true, hasServiceRole: false, hasGeminiKey: false, aiProvider: 'gemini' }),
+    createAnonClient: () => makeMockClient({ status: 401, error: { code: '42501', message: 'permission denied for table learning_subjects' } }),
+    createServiceClient: () => null
+  });
+  assert.equal(anonOnly.ok, true);
+  assert.equal(anonOnly.schemaReady, true);
+  assert.equal(anonOnly.serviceRoleConfigured, false);
+
+  // Case B: service_role key configured, yet Postgres returns 42501 permission denied (likely anon key pasted in SUPABASE_SERVICE_ROLE_KEY)
+  const wrongSrvKey = await verifySupabaseHealth({
+    getConfig: () => ({ hasSupabasePublic: true, hasServiceRole: true, hasGeminiKey: false, aiProvider: 'gemini' }),
+    createAnonClient: () => makeMockClient({ status: 200, error: null }),
+    createServiceClient: () => makeMockClient({ status: 403, error: { code: '42501', message: 'permission denied for table learning_subjects' } })
+  });
+  assert.equal(wrongSrvKey.ok, false);
+  assert.match(wrongSrvKey.message, /service_role\/secret key/i);
+});

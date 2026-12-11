@@ -58,8 +58,8 @@ export function createServiceSupabaseClient() {
   return serviceSingleton;
 }
 
-export async function verifySupabaseHealth() {
-  const cfg = getServerConfig();
+export async function verifySupabaseHealth(deps = {}) {
+  const cfg = typeof deps.getConfig === 'function' ? deps.getConfig() : getServerConfig();
   if (!cfg.hasSupabasePublic) {
     const report = getSafeEnvironmentReport();
     return {
@@ -71,7 +71,9 @@ export async function verifySupabaseHealth() {
     };
   }
 
-  const client = createAnonSupabaseClient();
+  const client = typeof deps.createAnonClient === 'function'
+    ? deps.createAnonClient()
+    : createAnonSupabaseClient();
   try {
     const { error: authErr } = await client.auth.getSession();
     if (authErr) {
@@ -84,7 +86,10 @@ export async function verifySupabaseHealth() {
     }
 
     // Catalog tables intentionally deny anonymous reads; probe with server credentials.
-    const databaseClient = createServiceSupabaseClient() || client;
+    const serviceClient = typeof deps.createServiceClient === 'function'
+      ? deps.createServiceClient()
+      : createServiceSupabaseClient();
+    const databaseClient = serviceClient || client;
     const { error: dbErr, status: dbStatus } = await databaseClient
       .from('learning_subjects')
       .select('id')
@@ -93,6 +98,19 @@ export async function verifySupabaseHealth() {
     if (dbErr) {
       const msg = String(dbErr.message || '');
       const code = String(dbErr.code || '');
+      if (
+        !serviceClient &&
+        (dbStatus === 401 || dbStatus === 403 || code === '42501' || /permission denied/i.test(msg))
+      ) {
+        return {
+          ok: true,
+          configured: true,
+          schemaReady: true,
+          serviceRoleConfigured: false,
+          aiConfigured: cfg.hasGeminiKey || cfg.aiProvider === 'ollama',
+          message: 'Connected to Supabase Auth & Database (anonymous access blocked by RLS/grants; set SUPABASE_SERVICE_ROLE_KEY on server for admin operations).'
+        };
+      }
       if (
         dbStatus === 404 ||
         code === 'PGRST205' ||
@@ -105,6 +123,15 @@ export async function verifySupabaseHealth() {
           serviceRoleConfigured: cfg.hasServiceRole,
           aiConfigured: cfg.hasGeminiKey || cfg.aiProvider === 'ollama',
           message: 'Connected to Supabase Auth, but core tables are missing. Run supabase/schema.sql in Supabase SQL Editor.'
+        };
+      }
+      if (serviceClient && (code === '42501' || /permission denied/i.test(msg))) {
+        return {
+          ok: false,
+          configured: true,
+          schemaReady: false,
+          serviceRoleConfigured: cfg.hasServiceRole,
+          message: 'Supabase database check failed: permission denied for table learning_subjects (verify SUPABASE_SERVICE_ROLE_KEY is your Supabase service_role/secret key, not the publishable anon key).'
         };
       }
       return {
