@@ -16,8 +16,13 @@ import { hasPremiumAccess } from './subscription.js';
 
 (function () {
   const ui = window.AccountifyUI;
+  const i18n = window.AccountifyI18n;
   const Renderer = window.AccountifyAiRenderer;
   if (!ui) return;
+
+  function isTa() {
+    return i18n && i18n.getLanguage() === 'ta';
+  }
 
   let currentUserId = null;
   let lastTelemetry = null;
@@ -28,11 +33,14 @@ import { hasPremiumAccess } from './subscription.js';
     const el = document.getElementById('dashboardWelcome');
     if (!el) return;
 
+    const ta = isTa();
     const profile = ui.getStudentProfile();
     const authCtx = window.AccountifyAuthContext || {};
     const isPremium = hasPremiumAccess(authCtx);
     const hour = new Date().getHours();
-    const greeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
+    const greeting = ta
+      ? (hour < 12 ? 'காலை வணக்கம்' : (hour < 17 ? 'மதிய வணக்கம்' : 'மாலை வணக்கம்'))
+      : (hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening'));
 
     const metaParts = [profile.college, profile.department, profile.academicYear, profile.currentSemester || profile.semester]
       .filter((v) => v && v !== 'Institution not set');
@@ -40,18 +48,18 @@ import { hasPremiumAccess } from './subscription.js';
     el.innerHTML = `
       <div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-          <span class="badge badge-blue">Learn Accounting. Practice Accounting. Master Finance.</span>
-          <span class="badge ${isPremium ? 'badge-amber' : 'badge-green'}">${isPremium ? 'Pro Access' : 'Student Account'}</span>
+          <span class="badge badge-blue">${ui.escapeHtml(ta ? 'கணக்கியல் கற்போம். பயிற்சி செய்வோம். நிதியியலில் சிறப்போம்.' : 'Learn Accounting. Practice Accounting. Master Finance.')}</span>
+          <span class="badge ${isPremium ? 'badge-amber' : 'badge-green'}">${ui.escapeHtml(isPremium ? (ta ? 'புரோ அணுகல்' : 'Pro Access') : (ta ? 'மாணவர் கணக்கு' : 'Student Account'))}</span>
         </div>
-        <h1 style="font-size:24px; font-weight:800;">${greeting}, ${ui.escapeHtml(profile.fullName || 'Student')}</h1>
+        <h1 style="font-size:24px; font-weight:800;">${ui.escapeHtml(greeting)}, ${ui.escapeHtml(profile.fullName || (ta ? 'மாணவர்' : 'Student'))}</h1>
         <p class="text-muted" style="font-size:13.5px; margin-top:4px;">
-          ${ui.escapeHtml(metaParts.length ? metaParts.join(' • ') : 'Accountancy Student Dashboard')}
+          ${ui.escapeHtml(metaParts.length ? metaParts.join(' • ') : (ta ? 'கணக்கியல் மாணவர் முகப்பு' : 'Accountancy Student Dashboard'))}
         </p>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <a href="practice-panel.html" class="btn btn-primary btn-sm">Practice with AI</a>
-        <a href="subjects.html" class="btn btn-secondary btn-sm">13-Subject Library</a>
-        <a href="books.html" class="btn btn-secondary btn-sm">Books &amp; PDFs</a>
+        <a href="practice-panel.html" class="btn btn-primary btn-sm">${ui.escapeHtml(ta ? 'AI உடன் பயிற்சி' : 'Practice with AI')}</a>
+        <a href="subjects.html" class="btn btn-secondary btn-sm">${ui.escapeHtml(ta ? '13-பாட நூலகம்' : '13-Subject Library')}</a>
+        <a href="books.html" class="btn btn-secondary btn-sm">${ui.escapeHtml(ta ? 'நூல்கள் & PDF' : 'Books & PDFs')}</a>
       </div>
     `;
   }
@@ -60,11 +68,14 @@ import { hasPremiumAccess } from './subscription.js';
     const grid = document.getElementById('dashboardKpis');
     if (!grid) return;
 
+    const ta = isTa();
     const chaptersDone = telemetry ? Number(telemetry.studiedChaptersCount || telemetry.completedLessons || 0) : 0;
     const practiceCount = telemetry && Array.isArray(telemetry.practiceAttempts) ? telemetry.practiceAttempts.length : 0;
     const totalPracticeMarks = telemetry ? Number(telemetry.totalPracticeMarks || 0) : 0;
     const totalPracticeMax = telemetry ? Number(telemetry.totalPracticeMaxMarks || 0) : 0;
-    const avgPracticePct = telemetry && telemetry.avgPracticePct !== null ? `${telemetry.avgPracticePct}% avg` : 'No attempts yet';
+    const avgPracticePct = telemetry && telemetry.avgPracticePct !== null
+      ? (ta ? `${telemetry.avgPracticePct}% சராசரி` : `${telemetry.avgPracticePct}% avg`)
+      : (ta ? 'இன்னும் முயற்சி இல்லை' : 'No attempts yet');
     const avgMockPct = telemetry && telemetry.avgScorePct !== null ? `${telemetry.avgScorePct}%` : '—';
     const testCount = telemetry && telemetry.testAttempts ? telemetry.testAttempts.length : 0;
     const bookmarksCount = telemetry ? Number(telemetry.totalBookmarks || telemetry.savedNotesCount || 0) : 0;
@@ -72,27 +83,27 @@ import { hasPremiumAccess } from './subscription.js';
 
     const cards = [
       {
-        label: 'AI Practice Score',
-        value: practiceCount ? `${totalPracticeMarks} / ${totalPracticeMax}` : '0 pts',
-        sub: `${practiceCount} submissions (${avgPracticePct})`,
+        label: ta ? 'AI பயிற்சி மதிப்பெண்' : 'AI Practice Score',
+        value: practiceCount ? `${totalPracticeMarks} / ${totalPracticeMax}` : (ta ? '0 புள்ளி' : '0 pts'),
+        sub: ta ? `${practiceCount} சமர்ப்பிப்புகள் (${avgPracticePct})` : `${practiceCount} submissions (${avgPracticePct})`,
         accent: 'var(--brand-primary)'
       },
       {
-        label: 'Mock Test Average',
+        label: ta ? 'மாதிரித் தேர்வு சராசரி' : 'Mock Test Average',
         value: avgMockPct,
-        sub: `${testCount} tests recorded in Supabase`,
+        sub: ta ? `Supabase-இல் ${testCount} தேர்வுகள்` : `${testCount} tests recorded in Supabase`,
         accent: 'var(--success)'
       },
       {
-        label: 'Chapters Studied',
+        label: ta ? 'படித்த அத்தியாயங்கள்' : 'Chapters Studied',
         value: String(chaptersDone),
-        sub: `${telemetry ? telemetry.streakDays || 0 : 0}-day active learning streak`,
+        sub: ta ? `${telemetry ? telemetry.streakDays || 0 : 0}-நாள் தொடர் கற்றல்` : `${telemetry ? telemetry.streakDays || 0 : 0}-day active learning streak`,
         accent: 'var(--brand-accent)'
       },
       {
-        label: 'Saved & Watched',
+        label: ta ? 'சேமிப்பு & காணொளிகள்' : 'Saved & Watched',
         value: `${bookmarksCount} ★ • ${watchedVideos} ▶`,
-        sub: 'Bookmarked materials & completed videos',
+        sub: ta ? 'புத்தகக்குறிகள் & பார்த்த காணொளிகள்' : 'Bookmarked materials & completed videos',
         accent: 'var(--warning)'
       }
     ];
@@ -509,6 +520,7 @@ import { hasPremiumAccess } from './subscription.js';
 
     window.addEventListener('accountify:language-changed', () => {
       renderWelcome();
+      renderKpis(lastTelemetry);
       renderQuickActions();
       if (lastTelemetry) renderSubjectProgress(lastTelemetry);
     });

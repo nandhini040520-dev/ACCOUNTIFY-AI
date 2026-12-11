@@ -746,6 +746,24 @@ CREATE TABLE IF NOT EXISTS public.marking_schemes (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Parent attempt records must exist before their answer/evaluation foreign keys.
+CREATE TABLE IF NOT EXISTS public.practice_attempts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL DEFAULT '',
+  chapter_name TEXT NOT NULL DEFAULT '',
+  question_text TEXT NOT NULL,
+  student_answer TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta')),
+  max_marks NUMERIC NOT NULL DEFAULT 10,
+  marks_obtained NUMERIC NOT NULL DEFAULT 0,
+  percentage NUMERIC NOT NULL DEFAULT 0,
+  evaluation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ai_provider TEXT NOT NULL DEFAULT 'gemini',
+  ai_model TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS public.practice_answers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   attempt_id UUID REFERENCES public.practice_attempts(id) ON DELETE CASCADE,
@@ -828,23 +846,6 @@ CREATE TABLE IF NOT EXISTS public.test_attempts (
   percentage NUMERIC NOT NULL DEFAULT 0,
   time_taken_seconds INT NOT NULL DEFAULT 0,
   answers_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS public.practice_attempts (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  subject_id TEXT NOT NULL DEFAULT '',
-  chapter_name TEXT NOT NULL DEFAULT '',
-  question_text TEXT NOT NULL,
-  student_answer TEXT NOT NULL,
-  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'ta')),
-  max_marks NUMERIC NOT NULL DEFAULT 10,
-  marks_obtained NUMERIC NOT NULL DEFAULT 0,
-  percentage NUMERIC NOT NULL DEFAULT 0,
-  evaluation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-  ai_provider TEXT NOT NULL DEFAULT 'gemini',
-  ai_model TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -1689,6 +1690,42 @@ VALUES
   ('madras-university', 'University of Madras', 'UNOM', 'Chennai, Tamil Nadu', 'https://www.unom.ac.in', TRUE, 'verified_portal'),
   ('general-commerce', 'General / Autonomous / Other Universities', 'All Universities', 'India', '', TRUE, 'verified_portal')
 ON CONFLICT (slug) DO NOTHING;
+
+-- ============================================================================
+-- 13. Bilingual Tamil & English Medium Columns + Math/Statistics Seed
+-- ============================================================================
+ALTER TABLE public.exam_questions ADD COLUMN IF NOT EXISTS options_ta JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.exam_questions ADD COLUMN IF NOT EXISTS correct_answer_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.questions ADD COLUMN IF NOT EXISTS options_ta JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.questions ADD COLUMN IF NOT EXISTS correct_answer_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.practice_questions ADD COLUMN IF NOT EXISTS options_ta JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.practice_questions ADD COLUMN IF NOT EXISTS answer_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.practice_questions ADD COLUMN IF NOT EXISTS answer_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.practice_questions ADD COLUMN IF NOT EXISTS explanation_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.practice_questions ADD COLUMN IF NOT EXISTS explanation_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS formula_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS formula_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS variables_ta_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS steps_ta_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS worked_example_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS practice_question_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS final_answer_text_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.formulas ADD COLUMN IF NOT EXISTS practice_solution_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.mock_tests ADD COLUMN IF NOT EXISTS description_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.mock_tests ADD COLUMN IF NOT EXISTS description_ta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.mock_test_attempts ADD COLUMN IF NOT EXISTS overall_remark_ta TEXT NOT NULL DEFAULT '';
+
+INSERT INTO public.learning_subjects (id, name, name_ta, audience, level_label, description, description_ta, icon_name, sort_order)
+VALUES
+  ('business-mathematics', 'Business Mathematics', 'வணிகக் கணிதம்', 'college', '1st Year Commerce', 'Matrices, determinants, simple & compound interest, annuities, calculus applications in cost and revenue.', 'அணிகள், அணிக்கோவைகள், தனி மற்றும் கூட்டு வட்டி, ஆண்டுத் தொகை மற்றும் அடக்கவிலை-வருவாய் நுண்கணிதம்.', 'calculator', 15),
+  ('business-statistics', 'Business Statistics', 'வணிகப் புள்ளியியல்', 'college', '1st / 2nd Year Commerce', 'Measures of central tendency, dispersion, correlation, regression, index numbers, and time series analysis.', 'மையப் போக்கு அளவைகள், சிதறல் அளவைகள், ஒட்டுறவு, தொடர்புப் போக்கு, குறியீட்டெண்கள் மற்றும் காலத் தொடர் பகுப்பாய்வு.', 'bar-chart', 16)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.exam_subjects (id, title, title_ta, intro_en, intro_ta, revision_summary_en, revision_summary_ta, exam_weightage, sort_order)
+VALUES
+  ('business-mathematics', 'Business Mathematics', 'வணிகக் கணிதம்', 'Quantitative tools for commerce covering matrices, linear equations, simple/compound interest, present value of annuities, and marginal calculus.', 'அணிகள், நேரியல் சமன்பாடுகள், வட்டி கணக்கீடுகள், ஆண்டுத் தொகை மற்றும் நுண்கணிதம் ஆகியவற்றை உள்ளடக்கிய வணிகக் கணிதப் பாடம்.', 'Revise compound interest effective rate formula, annuity present value tables, and matrix inverse determinant checks.', 'கூட்டு வட்டி, ஆண்டுத் தொகை தற்கால மதிப்பு மற்றும் அணியின் நேர்மாறு சூத்திரங்களைப் பயிற்சி செய்யுங்கள்.', '100 Marks (25 Internal + 75 University)', 11),
+  ('business-statistics', 'Business Statistics', 'வணிகப் புள்ளியியல்', 'Statistical methods for accounting & finance including Mean/Median/Mode, Standard Deviation, Karl Pearson Correlation, Regression, and Index Numbers.', 'சராசரி, இடைநிலை, முகடு, திட்ட விலக்கம், ஒட்டுறவு, தொடர்புப் போக்கு மற்றும் குறியீட்டெண்களை உள்ளடக்கிய வணிகப் புள்ளியியல் பாடம்.', 'Memorize Fisher Ideal Index = sqrt(Laspeyres x Paasche) and regression slope formulas cleanly.', 'ஃபிஷரின் சிறந்த குறியீட்டெண் மற்றும் தொடர்புப் போக்கு சமன்பாடுகளைத் தவறாமல் நினைவில் கொள்ளுங்கள்.', '100 Marks (25 Internal + 75 University)', 12)
+ON CONFLICT (id) DO NOTHING;
 
 -- ============================================================================
 -- How to Promote an Existing Registered User to Admin Role:

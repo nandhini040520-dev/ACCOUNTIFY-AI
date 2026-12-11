@@ -1020,7 +1020,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'Rent paid to a landlord belongs to which class of account?',
           prompt_ta: 'வீட்டு உரிமையாளருக்குச் செலுத்திய வாடகை எந்த வகை கணக்கைச் சேர்ந்தது?',
           options_json: ['Personal Account', 'Real Account', 'Nominal Account', 'Suspense Account'],
+          options_ta: ['ஆள்சார் கணக்கு', 'சொத்துக் கணக்கு', 'பெயரளவு கணக்கு', 'அநாமத்துக் கணக்கு'],
           correct_answer: 'Nominal Account',
+          correct_answer_ta: 'பெயரளவு கணக்கு',
           explanation_en: 'Rent is an expense, and all expenses/losses and incomes/gains are Nominal Accounts.',
           explanation_ta: 'வாடகை ஒரு செலவு என்பதால் அது பெயரளவு கணக்கு (Nominal Account) ஆகும்.',
           marks: 2
@@ -1031,7 +1033,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'Trade Discount allowed is recorded separately in the Cash Book.',
           prompt_ta: 'வணிகத் தள்ளுபடி (Trade Discount) ரொக்க ஏட்டில் தனியாகப் பதிவு செய்யப்படும்.',
           options_json: ['True', 'False'],
+          options_ta: ['சரி', 'தவறு'],
           correct_answer: 'False',
+          correct_answer_ta: 'தவறு',
           explanation_en: 'Trade Discount is deducted directly on the invoice and is never recorded in the books of account.',
           explanation_ta: 'தவறு: வணிகத் தள்ளுபடி பட்டியல் விலையிலிருந்து நேரடியாகக் கழிக்கப்படும்; கணக்கில் தனியாகப் பதியப்படாது.',
           marks: 2
@@ -1042,7 +1046,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'Which side of a Trial Balance normally shows the Purchases Account balance?',
           prompt_ta: 'இருப்பாய்வில் கொள்முதல் கணக்கு இருப்பு எந்தப் பக்கம் காட்டப்படும்?',
           options_json: ['Debit Column', 'Credit Column', 'Both Columns', 'Not Shown'],
+          options_ta: ['பற்றுப் பத்தி', 'வரவுப் பத்தி', 'இரு பத்திகளும்', 'காட்டப்படாது'],
           correct_answer: 'Debit Column',
+          correct_answer_ta: 'பற்றுப் பத்தி',
           explanation_en: 'Purchases represent an expense/outflow for goods acquired, so Purchases A/c always carries a Debit balance.',
           explanation_ta: 'கொள்முதல் ஒரு செலவு என்பதால் அது எப்போதும் பற்று (Debit) பத்தியில் வரும்.',
           marks: 2
@@ -1053,7 +1059,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'In the Accounting Equation, Assets minus Liabilities equals ________.',
           prompt_ta: 'கணக்கியல் சமன்பாட்டில், சொத்துக்கள் கழித்தல் பொறுப்புகள் என்பது ________ ஆகும்.',
           options_json: [],
+          options_ta: [],
           correct_answer: 'Capital',
+          correct_answer_ta: 'முதல்',
           explanation_en: 'Assets = Liabilities + Capital, therefore Capital (Owner’s Equity) = Assets − Liabilities.',
           explanation_ta: 'சொத்துக்கள் − பொறுப்புகள் = முதல் (Capital).',
           marks: 2
@@ -1064,7 +1072,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'Under Straight Line Method, an asset costing Rs. 1,00,000 with scrap Rs. 10,000 and 5-year life has annual depreciation of:',
           prompt_ta: 'ரூ. 1,00,000 மதிப்புள்ள சொத்து, இறுதி மதிப்பு ரூ. 10,000, ஆயுள் 5 ஆண்டுகள் எனில் SLM ஆண்டு தேய்மானம்:',
           options_json: ['Rs. 18,000', 'Rs. 20,000', 'Rs. 10,000', 'Rs. 22,000'],
+          options_ta: ['ரூ. 18,000', 'ரூ. 20,000', 'ரூ. 10,000', 'ரூ. 22,000'],
           correct_answer: 'Rs. 18,000',
+          correct_answer_ta: 'ரூ. 18,000',
           explanation_en: '(1,00,000 − 10,000) / 5 = 90,000 / 5 = Rs. 18,000 per year.',
           explanation_ta: '(1,00,000 − 10,000) / 5 = ஆண்டுக்கு ரூ. 18,000.',
           marks: 2
@@ -1088,7 +1098,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'If P/V Ratio is 40% and Fixed Cost is Rs. 1,20,000, what is Break-Even Sales (in Rs.)?',
           prompt_ta: 'P/V விகிதம் 40% மற்றும் நிலைச் செலவு ரூ. 1,20,000 எனில் இலாப-நட்டமற்ற விற்பனை (BEP):',
           options_json: ['Rs. 3,00,000', 'Rs. 4,80,000', 'Rs. 2,00,000', 'Rs. 3,60,000'],
+          options_ta: ['ரூ. 3,00,000', 'ரூ. 4,80,000', 'ரூ. 2,00,000', 'ரூ. 3,60,000'],
           correct_answer: 'Rs. 3,00,000',
+          correct_answer_ta: 'ரூ. 3,00,000',
           explanation_en: 'BEP (Rs.) = Fixed Cost / P/V Ratio = 1,20,000 / 0.40 = Rs. 3,00,000.',
           explanation_ta: 'BEP = 1,20,000 / 40% = ரூ. 3,00,000.',
           marks: 2
@@ -1099,7 +1111,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'Inventory (Closing Stock) is excluded from Quick Assets when computing the Quick Ratio.',
           prompt_ta: 'விரைவு விகிதம் (Quick Ratio) கணக்கிடும் போது சரக்கு இருப்பு (Inventory) கழிக்கப்படும்.',
           options_json: ['True', 'False'],
+          options_ta: ['சரி', 'தவறு'],
           correct_answer: 'True',
+          correct_answer_ta: 'சரி',
           explanation_en: 'Quick Assets = Current Assets − Inventory − Prepaid Expenses because inventory cannot be instantly converted to cash.',
           explanation_ta: 'சரி: சரக்கு இருப்பை உடனடியாக ரொக்கமாக மாற்ற முடியாது என்பதால் அது விரைவுச் சொத்துக்களில் சேர்க்கப்படாது.',
           marks: 2
@@ -1121,7 +1135,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'When forfeited shares are re-issued at a discount, any remaining profit in Share Forfeiture A/c on those shares is transferred to:',
           prompt_ta: 'பறிமுதல் செய்யப்பட்ட பங்குகள் மறுவெளியீடு செய்யப்பட்ட பின் மீதமுள்ள இலாபம் எங்கு மாற்றப்படும்?',
           options_json: ['Capital Reserve A/c', 'General Reserve A/c', 'Profit & Loss A/c', 'Securities Premium A/c'],
+          options_ta: ['முதலீட்டுக் காப்புக் கணக்கு', 'பொதுக் காப்புக் கணக்கு', 'இலாப நட்டக் கணக்கு', 'பங்கு முனைமக் கணக்கு'],
           correct_answer: 'Capital Reserve A/c',
+          correct_answer_ta: 'முதலீட்டுக் காப்புக் கணக்கு',
           explanation_en: 'Gain on re-issue of forfeited shares is a capital profit and must be transferred to Capital Reserve A/c.',
           explanation_ta: 'பங்கு மறுவெளியீட்டு இலாபம் முதலீட்டுக் காப்புக் கணக்கிற்கு (Capital Reserve) மாற்றப்படும்.',
           marks: 2
@@ -1132,7 +1148,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'IGST Input Tax Credit can be utilized to pay CGST and SGST ONLY after:',
           prompt_ta: 'IGST உள்ளீட்டு வரி வரவை CGST & SGST-க்குப் பயன்படுத்துவதற்கு முன் என்ன செய்ய வேண்டும்?',
           options_json: ['Exhausting IGST credit against IGST output first', 'Paying SGST in cash first', 'Closing CGST credit first', 'Waiting until financial year end'],
+          options_ta: ['முதலில் IGST வெளியீட்டு வரிக்கு முழுமையாகப் பயன்படுத்துதல்', 'முதலில் SGST ரொக்கமாகச் செலுத்துதல்', 'முதலில் CGST வரவை முடித்தல்', 'நிதியாண்டு இறுதி வரை காத்திருத்தல்'],
           correct_answer: 'Exhausting IGST credit against IGST output first',
+          correct_answer_ta: 'முதலில் IGST வெளியீட்டு வரிக்கு முழுமையாகப் பயன்படுத்துதல்',
           explanation_en: 'Under GST Section 49A / Rule 88A, IGST input credit must first set off IGST output liability before being applied to CGST/SGST.',
           explanation_ta: 'முதலில் IGST வெளியீட்டு வரிக்கு முழுமையாகப் பயன்படுத்திய பின்பே CGST/SGST-க்குப் பயன்படுத்தலாம்.',
           marks: 2
@@ -1156,7 +1174,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'Under GST, CGST Input Credit CANNOT be utilized against:',
           prompt_ta: 'GST விதிப்படி CGST உள்ளீட்டு வரி வரவை எதற்கு எதிராகப் பயன்படுத்த முடியாது?',
           options_json: ['SGST Output Liability', 'CGST Output Liability', 'IGST Output Liability', 'Both CGST and IGST'],
+          options_ta: ['SGST வெளியீட்டு வரிப் பொறுப்பு', 'CGST வெளியீட்டு வரிப் பொறுப்பு', 'IGST வெளியீட்டு வரிப் பொறுப்பு', 'CGST மற்றும் IGST இரண்டும்'],
           correct_answer: 'SGST Output Liability',
+          correct_answer_ta: 'SGST வெளியீட்டு வரிப் பொறுப்பு',
           explanation_en: 'Cross-utilization between CGST and SGST is strictly prohibited under GST law.',
           explanation_ta: 'CGST மற்றும் SGST ஆகியவற்றை ஒன்றுக்கொன்று மாற்றாகப் பயன்படுத்தக் கூடாது.',
           marks: 5
@@ -1167,7 +1187,9 @@ window.AccountifyCurriculum = {
           prompt_en: 'Vouching verifies physical existence and legal ownership of fixed assets at the Balance Sheet date.',
           prompt_ta: 'சான்றாய்வு (Vouching) என்பது ஆண்டிறுதியில் நிலைச் சொத்துக்களின் இருப்பையும் உரிமையையும் சரிபார்ப்பதாகும்.',
           options_json: ['True', 'False'],
+          options_ta: ['சரி', 'தவறு'],
           correct_answer: 'False',
+          correct_answer_ta: 'தவறு',
           explanation_en: 'Verifying existence, ownership, and valuation of assets at year-end is Verification; Vouching inspects documentary evidence for transactions.',
           explanation_ta: 'தவறு: சொத்துக்களின் இருப்பு மற்றும் உரிமையைச் சரிபார்ப்பது Verification ஆகும்; ஆவணச் சரிபார்ப்பு Vouching ஆகும்.',
           marks: 5

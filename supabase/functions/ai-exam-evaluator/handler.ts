@@ -218,7 +218,9 @@ export function createExamEvaluatorHandler(deps: ExamEvaluatorDeps) {
 
     let aiProvider = 'programmatic';
     let aiModel = 'deterministic-grader';
-    let aiOverallRemark = '';
+    let aiOverallRemark = language === 'ta'
+      ? 'புறவய வினா மதிப்பீடு முடிந்தது.'
+      : 'Objective grading complete.';
     let isAiEvaluated = false;
 
     if (subjectiveItems.length > 0) {

@@ -31,10 +31,10 @@
           <section class="card fade-in" style="margin-bottom:22px;" aria-label="Custom Mock Test Builder">
             <div class="panel-header">
               <div>
-                <h2 class="panel-title">Custom Mock Test &amp; University Pattern Builder</h2>
-                <p class="text-dim" style="font-size:12.5px;">Configure subject, unit/full syllabus, difficulty, duration, and question formats — or launch a university Section A/B/C pattern</p>
+                <h2 class="panel-title" data-i18n="exam.builder_title">Custom Mock Test &amp; University Pattern Builder</h2>
+                <p class="text-dim" style="font-size:12.5px;" data-i18n="exam.builder_sub">Configure subject, unit/full syllabus, difficulty, duration, and question formats — or launch a university Section A/B/C pattern</p>
               </div>
-              <a href="exam-preparation.html" class="btn btn-secondary btn-sm">Back to Exam Centre</a>
+              <a href="exam-preparation.html" class="btn btn-secondary btn-sm" data-i18n="exam.back_to_prep">Back to Exam Centre</a>
             </div>
 
             <form id="customMockBuilderForm">
@@ -99,8 +99,8 @@
               </div>
 
               <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-                <button type="submit" id="startCustomExamBtn" class="btn btn-primary">Launch Timed Examination</button>
-                <button type="button" id="resumeActiveExamBtn" class="btn btn-secondary hidden">Resume Unfinished Attempt</button>
+                <button type="submit" id="startCustomExamBtn" class="btn btn-primary" data-i18n="exam.launch_custom">Launch Timed Examination</button>
+                <button type="button" id="resumeActiveExamBtn" class="btn btn-secondary hidden" data-i18n="exam.resume_attempt">Resume Unfinished Attempt</button>
               </div>
             </form>
           </section>
@@ -130,12 +130,12 @@
           <section class="card fade-in" aria-label="Test History and Performance">
             <div class="panel-header">
               <div>
-                <h2 class="panel-title">Your Examination History &amp; Score Log</h2>
+                <h2 class="panel-title" data-i18n="exam.history_title">Your Examination History &amp; Score Log</h2>
                 <p class="text-dim" style="font-size:12.5px;">Real attempt records saved in Supabase <code>mock_test_attempts</code> and <code>test_attempts</code></p>
               </div>
               <div style="display:flex; gap:8px; align-items:center;">
                 <span id="avgPerformanceBadge" class="badge badge-blue">No attempts yet</span>
-                <a href="exam-analytics.html" class="btn btn-secondary btn-sm">Analytics</a>
+                <a href="exam-analytics.html" class="btn btn-secondary btn-sm" data-i18n="exam.analytics_btn">Analytics</a>
               </div>
             </div>
             <div id="testHistoryContainer"></div>

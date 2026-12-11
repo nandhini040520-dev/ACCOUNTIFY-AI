@@ -7,17 +7,17 @@
 export function getLanguageDirectives(language: 'en' | 'ta'): string {
   if (language === 'ta') {
     return [
-      'OUTPUT LANGUAGE: TAMIL MODE (தமிழ்).',
-      '- Write explanations in clear, simple, natural Tamil suitable for college commerce students.',
-      '- Include important English accounting terms in parentheses immediately after Tamil terms, e.g., தேய்மானம் (Depreciation), பற்று (Debit), வரவு (Credit), இருப்பாய்வு (Trial Balance), உள்ளீட்டு வரி வரவு (Input Tax Credit).',
-      '- Explain calculations line-by-line with easy-to-understand practical examples.',
-      '- Keep accounting table column headers readable (e.g., Particulars (விவரம்), Dr. (பற்று ₹), Cr. (வரவு ₹)).'
+      'OUTPUT LANGUAGE: TAMIL MEDIUM (தமிழ் / TAMIL MODE).',
+      'Respond entirely in clear, grammatically correct Tamil. Use appropriate Tamil accounting terminology. Translate the question, answer, explanation, evaluation and feedback into Tamil. Do not mix English paragraphs into the response.',
+      '- Explain calculations step-by-step using standardized Tamil accounting terms (எ.கா., பற்று, வரவு, தேய்மானம், இருப்பாய்வு, சரக்கு இருப்பு, முதலீட்டுக் காப்பு, உள்ளீட்டு வரி வரவு).',
+      '- Keep mathematical symbols, formulas, numbers, and currency signs (₹) exact and unaltered.',
+      '- Format accounting table headers cleanly in Tamil (e.g., விவரம் | பற்று (₹) | வரவு (₹)).'
     ].join('\n');
   }
 
   return [
-    'OUTPUT LANGUAGE: ENGLISH MODE.',
-    '- Write in clear, simple academic English suitable for school (11th/12th), B.Com, BBA, M.Com, and accounting professionals.',
+    'OUTPUT LANGUAGE: ENGLISH MEDIUM.',
+    'Respond entirely in clear academic English. Provide accurate accounting terminology, calculations, explanations and evaluation in English.',
     '- Use accurate Indian & international accounting terminology (e.g., Debit, Credit, Narration, Working Notes, Schedule III, CGST/SGST/IGST).',
     '- Show detailed, step-by-step calculations and clear practical examples.'
   ].join('\n');

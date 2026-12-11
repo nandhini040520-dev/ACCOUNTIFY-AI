@@ -64,6 +64,99 @@ function initMockTests() {
   let legacyAttempts = [];
   let mockAttempts = [];
   let activeInProgressAttempt = null;
+  let lastResultPayload = null;
+
+  function getLang() {
+    return i18n && i18n.getLanguage() === 'ta' ? 'ta' : 'en';
+  }
+
+  function txt(key, enDefault, taDefault) {
+    if (i18n) {
+      const val = i18n.t(key, '');
+      if (val && val !== key) return val;
+    }
+    return getLang() === 'ta' && taDefault ? taDefault : enDefault;
+  }
+
+  function localizeSubjectName(subjectId) {
+    const lang = getLang();
+    const sub = allSubjects.find((s) => s.id === subjectId);
+    if (sub) return lang === 'ta' && sub.title_ta ? sub.title_ta : (sub.title || sub.name || subjectId);
+    const libSub = (window.AccountifyLibraryData && Array.isArray(window.AccountifyLibraryData.subjects))
+      ? window.AccountifyLibraryData.subjects.find((s) => s.id === subjectId)
+      : null;
+    if (libSub) return lang === 'ta' && libSub.name_ta ? libSub.name_ta : libSub.name;
+    return subjectId || (lang === 'ta' ? 'கணக்கியல்' : 'Accountancy');
+  }
+
+  function resolveLocalizedExamTitle(rawTitle, subjectId, meta = {}) {
+    const lang = getLang();
+    if (meta && meta.testTitleTa && lang === 'ta') return meta.testTitleTa;
+    if (meta && meta.testTitleEn && lang === 'en') return meta.testTitleEn;
+    const titleStr = String(rawTitle || '').trim();
+    if (lang !== 'ta') return titleStr || 'Examination';
+
+    // Match known published test titles
+    const matchedTest = allTests.find((t) => t.title === titleStr || t.id === (meta && meta.testId));
+    if (matchedTest && matchedTest.title_ta) return matchedTest.title_ta;
+
+    // Match known subject + pattern combination titles cleanly
+    const subTa = localizeSubjectName(subjectId);
+    if (/quick unit assessment/i.test(titleStr)) {
+      return `${subTa} — விரைவு அலகுத் தேர்வு`;
+    }
+    if (/university semester pattern/i.test(titleStr)) {
+      return `${subTa} — பல்கலைக்கழக செமஸ்டர் மாதிரித் தேர்வு`;
+    }
+    if (/autonomous.*engineering.*pattern/i.test(titleStr)) {
+      return `${subTa} — தன்னாட்சி கல்லூரி முழு தேர்வு`;
+    }
+    if (/objective concept sprint/i.test(titleStr)) {
+      return `${subTa} — விரைவு அடிப்படைத் தேர்வு`;
+    }
+    if (/custom mock/i.test(titleStr)) {
+      const uMatch = titleStr.match(/Unit\s+(\d+)/i);
+      const cov = uMatch ? `அலகு ${uMatch[1]}` : 'முழுப் பாடத்திட்டம்';
+      return `${subTa} — தனிப்பயன் மாதிரித் தேர்வு (${cov})`;
+    }
+    return titleStr || `${subTa} — மாதிரித் தேர்வு`;
+  }
+
+  function getLocalizedQuestionPrompt(q) {
+    const lang = getLang();
+    if (lang === 'ta') return q.question_ta || q.prompt_ta || q.question_en || q.prompt_en || '';
+    return q.question_en || q.prompt_en || '';
+  }
+
+  function getLocalizedQuestionOptions(q) {
+    const lang = getLang();
+    const qType = String(q.question_type || 'mcq').toLowerCase();
+    const baseOpts = Array.isArray(q.options_json) && q.options_json.length
+      ? q.options_json
+      : (qType === 'true_false' ? ['True', 'False'] : []);
+    const taOpts = Array.isArray(q.options_ta) && q.options_ta.length
+      ? q.options_ta
+      : (qType === 'true_false' ? ['சரி', 'தவறு'] : []);
+
+    return baseOpts.map((opt, idx) => ({
+      value: String(opt),
+      label: lang === 'ta' && taOpts[idx] ? String(taOpts[idx]) : String(opt)
+    }));
+  }
+
+  function formatOptionOrAnswerForLang(q, rawVal) {
+    const lang = getLang();
+    if (!rawVal) return '';
+    if (lang !== 'ta') return String(rawVal);
+
+    const pairs = getLocalizedQuestionOptions(q);
+    const matched = pairs.find((p) => p.value.toLowerCase() === String(rawVal).trim().toLowerCase());
+    if (matched) return matched.label;
+
+    if (String(rawVal).trim().toLowerCase() === 'true') return 'சரி';
+    if (String(rawVal).trim().toLowerCase() === 'false') return 'தவறு';
+    return String(rawVal);
+  }
 
   // Active timed exam runtime state
   let activeSession = null; // { attemptId, testId, subjectId, title, questions, durationMinutes, expiresAt, revealAnswersAt, isLegacyTest }
@@ -130,15 +223,17 @@ function initMockTests() {
   function populateBuilderControls() {
     const subSel = document.getElementById('builderSubject');
     const patSel = document.getElementById('builderPattern');
+    const lang = getLang();
     if (subSel) {
-      const lang = i18n && i18n.getLanguage() === 'ta' ? 'ta' : 'en';
-      subSel.innerHTML = `<option value="all">All 10 Exam Subjects</option>${allSubjects.map((s) => {
+      const prevSub = subSel.value;
+      subSel.innerHTML = `<option value="all">${lang === 'ta' ? 'அனைத்து 10 தேர்வுப் பாடங்கள்' : 'All 10 Exam Subjects'}</option>${allSubjects.map((s) => {
         const label = lang === 'ta' && s.title_ta ? s.title_ta : (s.title || s.name || s.id);
         return `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(label)}</option>`;
       }).join('')}`;
       const params = new URLSearchParams(window.location.search);
       const qSub = params.get('subject');
-      if (qSub && allSubjects.some((s) => s.id === qSub)) subSel.value = qSub;
+      if (prevSub && Array.from(subSel.options).some((o) => o.value === prevSub)) subSel.value = prevSub;
+      else if (qSub && allSubjects.some((s) => s.id === qSub)) subSel.value = qSub;
     }
     const unitSel = document.getElementById('builderUnit');
     if (unitSel) {
@@ -146,18 +241,24 @@ function initMockTests() {
       if (qUnit) unitSel.value = qUnit;
     }
     if (patSel) {
-      patSel.innerHTML = `<option value="custom">Custom Builder Selection</option>${(examBank.EXAM_PATTERNS || []).map((p) => (
-        `<option value="${ui.escapeHtml(p.id)}">${ui.escapeHtml(p.title)}</option>`
-      )).join('')}`;
-      patSel.addEventListener('change', () => {
-        const chosen = (examBank.EXAM_PATTERNS || []).find((p) => p.id === patSel.value);
-        const durEl = document.getElementById('builderDuration');
-        const cntEl = document.getElementById('builderCount');
-        if (chosen) {
-          if (durEl) durEl.value = String(chosen.durationMinutes);
-          if (cntEl) cntEl.value = String(chosen.sections.reduce((acc, s) => acc + (s.count || 0), 0));
-        }
-      });
+      const prevPat = patSel.value;
+      patSel.innerHTML = `<option value="custom">${lang === 'ta' ? 'தனிப்பயன் தேர்வு அமைப்பு' : 'Custom Builder Selection'}</option>${(examBank.EXAM_PATTERNS || []).map((p) => {
+        const pTitle = lang === 'ta' && p.title_ta ? p.title_ta : p.title;
+        return `<option value="${ui.escapeHtml(p.id)}">${ui.escapeHtml(pTitle)}</option>`;
+      }).join('')}`;
+      if (prevPat && Array.from(patSel.options).some((o) => o.value === prevPat)) patSel.value = prevPat;
+      if (!patSel.dataset.bound) {
+        patSel.dataset.bound = '1';
+        patSel.addEventListener('change', () => {
+          const chosen = (examBank.EXAM_PATTERNS || []).find((p) => p.id === patSel.value);
+          const durEl = document.getElementById('builderDuration');
+          const cntEl = document.getElementById('builderCount');
+          if (chosen) {
+            if (durEl) durEl.value = String(chosen.durationMinutes);
+            if (cntEl) cntEl.value = String(chosen.sections.reduce((acc, s) => acc + (s.count || 0), 0));
+          }
+        });
+      }
     }
 
     const resumeBtn = document.getElementById('resumeActiveExamBtn');
@@ -192,8 +293,9 @@ function initMockTests() {
     });
 
     if (gridEl) {
+      const lang = getLang();
       if (!filtered.length) {
-        gridEl.innerHTML = '<div class="card"><p class="text-muted">No published catalog tests match this filter. Use the Custom Mock Test Builder above to launch a tailored exam anytime.</p></div>';
+        gridEl.innerHTML = `<div class="card"><p class="text-muted">${lang === 'ta' ? 'இந்த வடிகட்டிக்குப் பொருந்தும் வெளியிடப்பட்ட தேர்வுகள் இல்லை.' : 'No published catalog tests match this filter. Use the Custom Mock Test Builder above to launch a tailored exam anytime.'}</p></div>`;
       } else {
         gridEl.innerHTML = filtered.map((test) => {
           const locked = Boolean(test.is_premium) && !userHasPremium;
@@ -203,15 +305,15 @@ function initMockTests() {
             <article class="card">
               <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:10px;">
                 <span class="badge badge-blue">${ui.escapeHtml(String(test.test_type || 'exam').replace(/_/g, ' '))}</span>
-                <span class="badge ${locked ? 'badge-amber' : 'badge-green'}">${locked ? 'Premium' : `${maxM}M • ${test.duration_minutes}m`}</span>
+                <span class="badge ${locked ? 'badge-amber' : 'badge-green'}">${locked ? txt('label.premium', 'Premium', 'பிரீமியம்') : `${maxM}${lang === 'ta' ? ' மதிப்பெண்' : 'M'} • ${test.duration_minutes}${lang === 'ta' ? ' நிமி' : 'm'}`}</span>
               </div>
               <h3 style="font-size:16px; margin-bottom:6px;">${ui.escapeHtml(title)}</h3>
               <p class="text-dim" style="font-size:12.5px; margin-bottom:12px;">
                 ${ui.escapeHtml(test.university_name ? `${test.university_name} • ` : '')}${ui.escapeHtml(test.difficulty || 'intermediate')}
-                ${test.reveal_answers_at ? ` • Key reveals ${new Date(test.reveal_answers_at).toLocaleDateString()}` : ''}
+                ${test.reveal_answers_at ? ` • ${new Date(test.reveal_answers_at).toLocaleDateString()}` : ''}
               </p>
               <button type="button" class="btn ${locked ? 'btn-secondary' : 'btn-primary'} btn-sm start-published-test-btn" data-test-id="${ui.escapeHtml(test.id)}">
-                ${locked ? 'Upgrade to Access' : 'Start Timed Exam'}
+                ${locked ? txt('btn.upgrade', 'Upgrade to Access', 'பிரீமியத்திற்கு மேம்படுத்து') : txt('exam.start_timed', 'Start Timed Exam', 'தேர்வைத் தொடங்கு')}
               </button>
             </article>
           `;
@@ -256,17 +358,21 @@ function initMockTests() {
     ];
 
     if (avgBadge) {
+      const lang = getLang();
       if (merged.length) {
         const avg = Math.round((merged.reduce((s, r) => s + Number(r.percentage || 0), 0) / merged.length) * 10) / 10;
-        avgBadge.textContent = `${merged.length} attempts • Avg ${avg}%`;
+        avgBadge.textContent = lang === 'ta'
+          ? `${merged.length} தேர்வுகள் • சராசரி ${avg}%`
+          : `${merged.length} attempts • Avg ${avg}%`;
       } else {
-        avgBadge.textContent = 'No attempts yet';
+        avgBadge.textContent = lang === 'ta' ? 'தேர்வுகள் இன்னும் இல்லை' : 'No attempts yet';
       }
     }
 
     if (!historyEl) return;
+    const lang = getLang();
     if (!merged.length) {
-      historyEl.innerHTML = '<p class="text-muted" style="font-size:13.5px;">No examination attempts recorded yet. Launch a custom or published test above to begin.</p>';
+      historyEl.innerHTML = `<p class="text-muted" style="font-size:13.5px;">${lang === 'ta' ? 'தேர்வு முயற்சிகள் இன்னும் பதிவு செய்யப்படவில்லை.' : 'No examination attempts recorded yet. Launch a custom or published test above to begin.'}</p>`;
       return;
     }
 
@@ -275,23 +381,23 @@ function initMockTests() {
         <table class="data-table">
           <thead>
             <tr>
-              <th>Examination</th>
-              <th>Marks</th>
-              <th>Score %</th>
-              <th>Status</th>
-              <th>Date</th>
-              <th>Review</th>
+              <th>${lang === 'ta' ? 'தேர்வு' : 'Examination'}</th>
+              <th>${lang === 'ta' ? 'மதிப்பெண்' : 'Marks'}</th>
+              <th>${lang === 'ta' ? 'சதவீதம் %' : 'Score %'}</th>
+              <th>${lang === 'ta' ? 'நிலை' : 'Status'}</th>
+              <th>${lang === 'ta' ? 'தேதி' : 'Date'}</th>
+              <th>${lang === 'ta' ? 'மதிப்பாய்வு' : 'Review'}</th>
             </tr>
           </thead>
           <tbody>
             ${merged.slice(0, 15).map((row, idx) => `
               <tr>
-                <td><strong>${ui.escapeHtml(row.title)}</strong></td>
+                <td><strong>${ui.escapeHtml(resolveLocalizedExamTitle(row.title, row.attemptObj && row.attemptObj.subject_id))}</strong></td>
                 <td>${row.score} / ${row.total}</td>
                 <td><span class="badge ${Number(row.percentage) >= 60 ? 'badge-green' : 'badge-amber'}">${row.percentage}%</span></td>
                 <td>${ui.escapeHtml(row.status)}</td>
                 <td class="text-dim">${row.date ? new Date(row.date).toLocaleDateString() : '—'}</td>
-                <td>${row.attemptObj ? `<button type="button" class="btn btn-secondary btn-sm view-attempt-btn" data-attempt-idx="${idx}">View Result</button>` : '—'}</td>
+                <td>${row.attemptObj ? `<button type="button" class="btn btn-secondary btn-sm view-attempt-btn" data-attempt-idx="${idx}">${txt('exam.view_result', 'View Result', 'முடிவைக் காண்க')}</button>` : '—'}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -467,20 +573,19 @@ function initMockTests() {
   }
 
   function buildAnswerWidget(q, qKey, savedValue) {
+    const lang = getLang();
     const qType = String(q.question_type || 'mcq').toLowerCase();
-    const opts = Array.isArray(q.options_json) && q.options_json.length
-      ? q.options_json
-      : (qType === 'true_false' ? ['True', 'False'] : []);
+    const opts = getLocalizedQuestionOptions(q);
 
     if (qType === 'mcq' || qType === 'true_false') {
       return `
         <div style="display:flex; flex-direction:column; gap:10px;">
           ${opts.map((opt) => {
-            const checked = String(savedValue || '') === String(opt) ? 'checked' : '';
+            const checked = String(savedValue || '') === String(opt.value) ? 'checked' : '';
             return `
               <label style="display:flex; align-items:center; gap:10px; padding:12px; border-radius:10px; border:1px solid var(--border-subtle); background:var(--bg-muted-panel); cursor:pointer;">
-                <input type="radio" name="activeQuestionOption" value="${ui.escapeHtml(opt)}" ${checked}>
-                <span>${ui.escapeHtml(opt)}</span>
+                <input type="radio" name="activeQuestionOption" value="${ui.escapeHtml(opt.value)}" ${checked}>
+                <span>${ui.escapeHtml(opt.label)}</span>
               </label>
             `;
           }).join('')}
@@ -491,13 +596,13 @@ function initMockTests() {
     if (qType === 'fill_blank') {
       return `
         <div>
-          <label class="form-label" for="activeAnswerInput">Fill in the Blank Answer</label>
-          <input id="activeAnswerInput" type="text" class="form-control" value="${ui.escapeHtml(savedValue || '')}" placeholder="Type exact word or number...">
+          <label class="form-label" for="activeAnswerInput">${txt('exam.fill_blank_label', 'Fill in the Blank Answer', 'கோடிட்ட இடத்திற்கான விடை')}</label>
+          <input id="activeAnswerInput" type="text" class="form-control" value="${ui.escapeHtml(savedValue || '')}" placeholder="${txt('exam.fill_blank_placeholder', 'Type exact word or number...', 'சரியான சொல் அல்லது எண்ணை உள்ளிடவும்...')}">
         </div>
       `;
     }
 
-    const helperHints = {
+    const helperHintsEn = {
       journal_entry: 'Write Date/Particulars, Dr. Account .... Amount | To Cr. Account .... Amount + (Narration)',
       ledger: 'Show Dr. side (Date | Particulars | ₹) and Cr. side (Date | Particulars | ₹) with Balancing c/d & b/d',
       financial_statement: 'Show clearly formatted Trading / P&L / Balance Sheet sections, adjustments & Working Notes',
@@ -505,13 +610,22 @@ function initMockTests() {
       long_answer: 'Structure cleanly with Introduction, Key Points/Headings, Accounting Rule, and Example',
       short_answer: 'Write concise, crisp academic definition and key distinguishing points'
     };
+    const helperHintsTa = {
+      journal_entry: 'நாள் / விவரம், பற்று கணக்கு .... தொகை | வரவு கணக்கு .... தொகை மற்றும் விளக்கக் குறிப்பு எழுதவும்',
+      ledger: 'பற்று பக்கம் (நாள் | விவரம் | ₹) மற்றும் வரவு பக்கம் (நாள் | விவரம் | ₹) இருப்பு கீ/இ & கீ/கொ உடன் எழுதவும்',
+      financial_statement: 'வியாபார, இலாப நட்டக் கணக்கு மற்றும் இருப்புநிலைக் குறிப்பு சரிகட்டுதல்களுடன் தெளிவாக எழுதவும்',
+      numerical: 'சூத்திரம் → மதிப்புகள் → படிப்படியான செய்முறைக் குறிப்புகள் → இறுதி விடை (அலகுகளுடன்) எழுதவும்',
+      long_answer: 'அறிமுகம், முக்கியத் தலைப்புகள், கணக்கியல் விதி மற்றும் எடுத்துக்காட்டுடன் விரிவாக எழுதவும்',
+      short_answer: 'தெளிவான வரைவிலக்கணம் மற்றும் முக்கிய வேறுபாட்டுக் கருத்துக்களை எழுதவும்'
+    };
+    const hints = lang === 'ta' ? helperHintsTa : helperHintsEn;
 
     return `
       <div>
         <div class="text-dim" style="font-size:12px; margin-bottom:6px;">
-          <strong>Exam Format Guide:</strong> ${ui.escapeHtml(helperHints[qType] || helperHints.short_answer)}
+          <strong>${txt('exam.format_guide', 'Exam Format Guide:', 'தேர்வு எழுதும் வழிகாட்டி:')}</strong> ${ui.escapeHtml(hints[qType] || hints.short_answer)}
         </div>
-        <textarea id="activeAnswerInput" class="form-control" rows="${qType === 'financial_statement' || qType === 'long_answer' || qType === 'ledger' ? 9 : 6}" placeholder="Type your structured answer, working notes, journal lines, or formulas here...">${ui.escapeHtml(savedValue || '')}</textarea>
+        <textarea id="activeAnswerInput" class="form-control" rows="${qType === 'financial_statement' || qType === 'long_answer' || qType === 'ledger' ? 9 : 6}" placeholder="${txt('exam.textarea_placeholder', 'Type your structured answer, working notes, journal lines, or formulas here...', 'உங்கள் கணக்குத் தீர்வு, குறிப்பேட்டுப் பதிவுகள், சூத்திரங்கள் மற்றும் செய்முறை குறிப்புகளை இங்கே எழுதவும்...')}">${ui.escapeHtml(savedValue || '')}</textarea>
       </div>
     `;
   }
@@ -563,12 +677,14 @@ function initMockTests() {
     if (!activeSession || !runnerView) return;
     const questions = activeSession.questions;
     if (!questions.length) return;
+    const lang = getLang();
     const q = questions[currentQuestionIndex];
     const qKey = getQuestionKey(q, currentQuestionIndex);
     const savedVal = activeAnswers[qKey] || '';
-    const promptEn = q.question_en || q.prompt_en || '';
-    const promptTa = q.question_ta || q.prompt_ta || '';
+    const promptText = getLocalizedQuestionPrompt(q);
     const remaining = computeRemainingSecondsFromExpiry(activeSession.expiresAt);
+    const typeLabelObj = examBank.QUESTION_TYPE_LABELS && examBank.QUESTION_TYPE_LABELS[q.question_type];
+    const typeLabel = typeLabelObj ? (typeLabelObj[lang] || typeLabelObj.en) : String(q.question_type || 'mcq').replace(/_/g, ' ');
 
     const paletteHtml = questions.map((item, idx) => {
       const k = getQuestionKey(item, idx);
@@ -587,15 +703,20 @@ function initMockTests() {
       return `<button type="button" class="${cls} palette-jump-btn" data-idx="${idx}" style="min-width:38px; ${style}">${idx + 1}${marked ? '★' : ''}</button>`;
     }).join('');
 
+    const qCountLabel = txt('exam.question_of', 'Question {n} of {total}', 'வினா {n} / {total}')
+      .replace('{n}', String(currentQuestionIndex + 1))
+      .replace('{total}', String(questions.length));
+    const displayTestTitle = resolveLocalizedExamTitle(activeSession.testTitle, activeSession.subjectId, activeSession);
+
     runnerView.innerHTML = `
       <div class="welcome-banner" style="margin-bottom:16px;">
         <div>
-          <span class="badge badge-blue">${ui.escapeHtml(activeSession.testTitle)}</span>
-          <h2 style="font-size:20px; margin-top:6px;">Question ${currentQuestionIndex + 1} of ${questions.length}</h2>
-          <p id="runnerSaveStatus" class="text-dim" style="font-size:12px; margin-top:4px;">Refresh-safe countdown &amp; auto-save active</p>
+          <span class="badge badge-blue">${ui.escapeHtml(displayTestTitle)}</span>
+          <h2 style="font-size:20px; margin-top:6px;">${ui.escapeHtml(qCountLabel)}</h2>
+          <p id="runnerSaveStatus" class="text-dim" style="font-size:12px; margin-top:4px;">${ui.escapeHtml(txt('exam.autosave_active', 'Refresh-safe countdown & auto-save active', 'நேரக் கணிப்பான் மற்றும் தானியங்கி சேமிப்பு செயலில் உள்ளது'))}</p>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:12px;" class="text-dim">Time Remaining</div>
+          <div style="font-size:12px;" class="text-dim">${ui.escapeHtml(txt('exam.time_remaining', 'Time Remaining', 'மீதமுள்ள நேரம்'))}</div>
           <div id="examTimerBadge" style="font-size:24px; font-weight:800; color:${remaining <= 120 ? 'var(--danger)' : 'var(--success)'};">${formatTimer(remaining)}</div>
         </div>
       </div>
@@ -605,39 +726,40 @@ function initMockTests() {
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:12px;">
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               ${q.sectionLabel ? `<span class="badge badge-indigo">${ui.escapeHtml(q.sectionLabel)}</span>` : ''}
-              <span class="badge badge-green">${q.marks || 1} Marks</span>
-              <span class="badge badge-blue">Unit ${q.unit_number || 1} • ${ui.escapeHtml(String(q.question_type || 'mcq').replace(/_/g, ' ').toUpperCase())}</span>
+              <span class="badge badge-green">${q.marks || 1} ${ui.escapeHtml(txt('result.marks_label', 'Marks', 'மதிப்பெண்கள்'))}</span>
+              <span class="badge badge-blue">${ui.escapeHtml(txt('exam.unit_label', 'Unit', 'அலகு'))} ${q.unit_number || 1} • ${ui.escapeHtml(typeLabel)}</span>
             </div>
             <button type="button" id="toggleReviewBtn" class="btn btn-secondary btn-sm">
-              ${reviewFlags[qKey] ? 'Marked for Review ★' : 'Mark for Review'}
+              ${reviewFlags[qKey] ? ui.escapeHtml(txt('exam.marked_review', 'Marked for Review ★', 'மறுஆய்விற்கு குறிக்கப்பட்டது ★')) : ui.escapeHtml(txt('exam.mark_review', 'Mark for Review', 'மறுஆய்விற்குக் குறி'))}
             </button>
           </div>
 
-          <h3 style="font-size:16px; line-height:1.55; margin-bottom:8px;">${ui.escapeHtml(promptEn)}</h3>
-          ${promptTa ? `<p style="font-size:14px; color:var(--text-accent-ta); line-height:1.55; margin-bottom:14px;">${ui.escapeHtml(promptTa)}</p>` : ''}
+          <h3 style="font-size:16px; line-height:1.6; margin-bottom:14px;">${ui.escapeHtml(promptText)}</h3>
 
           ${buildAnswerWidget(q, qKey, savedVal)}
 
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:18px; padding-top:14px; border-top:1px solid var(--border-subtle);">
-            <div style="display:flex; gap:8px;">
-              <button type="button" id="prevQBtn" class="btn btn-secondary" ${currentQuestionIndex === 0 ? 'disabled' : ''}>← Previous</button>
-              <button type="button" id="saveQBtn" class="btn btn-secondary">Save Answer</button>
-              <button type="button" id="nextQBtn" class="btn btn-primary" ${currentQuestionIndex >= questions.length - 1 ? 'disabled' : ''}>Save &amp; Next →</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="prevQBtn" class="btn btn-secondary" ${currentQuestionIndex === 0 ? 'disabled' : ''}>${ui.escapeHtml(txt('exam.prev', '← Previous', '← முந்தைய வினா'))}</button>
+              <button type="button" id="saveQBtn" class="btn btn-secondary">${ui.escapeHtml(txt('exam.save_answer', 'Save Answer', 'விடையைச் சேமி'))}</button>
+              <button type="button" id="nextQBtn" class="btn btn-primary" ${currentQuestionIndex >= questions.length - 1 ? 'disabled' : ''}>${ui.escapeHtml(txt('exam.save_next', 'Save & Next →', 'சேமி & அடுத்த வினா →'))}</button>
             </div>
-            <button type="button" id="finishExamBtn" class="btn btn-primary" style="background:var(--success); border-color:var(--success); color:#FFFDF9;">Submit Examination</button>
+            <button type="button" id="finishExamBtn" class="btn btn-primary" style="background:var(--success); border-color:var(--success); color:#FFFDF9;">${ui.escapeHtml(txt('exam.submit_exam', 'Submit Examination', 'தேர்வைச் சமர்ப்பி'))}</button>
           </div>
         </article>
 
         <aside class="card">
-          <h3 class="panel-title" style="margin-bottom:8px;">Question Palette</h3>
+          <h3 class="panel-title" style="margin-bottom:8px;">${ui.escapeHtml(txt('exam.palette', 'Question Palette', 'வினா அட்டவணை'))}</h3>
           <p class="text-dim" style="font-size:12px; margin-bottom:10px;">
-            Green = Answered • Amber ★ = Marked for Review • Gray = Unanswered
+            ${lang === 'ta' ? 'பச்சை = பதிலளித்தது • மஞ்சள் ★ = மறுஆய்வு • சாம்பல் = பதிலளிக்காதது' : 'Green = Answered • Amber ★ = Marked for Review • Gray = Unanswered'}
           </p>
           <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">
             ${paletteHtml}
           </div>
           <div style="padding:10px; border-radius:8px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); font-size:11.5px; color:var(--text-dim); line-height:1.5;">
-            <strong>Browser Exam Notice:</strong> This timed mode tracks countdown via server-backed expiry timestamps and persists drafts across refreshes. Standard browser tests cannot lock your external OS without specialized proctoring software.
+            ${lang === 'ta'
+              ? '<strong>தேர்வுக் குறிப்பு:</strong> இந்த நேரக் கட்டுப்பாட்டுத் தேர்வு பக்கத்தைப் புதுப்பித்தாலும் உங்கள் விடைகளைச் சேமித்து வைக்கும்.'
+              : '<strong>Browser Exam Notice:</strong> This timed mode tracks countdown via server-backed expiry timestamps and persists drafts across refreshes. Standard browser tests cannot lock your external OS without specialized proctoring software.'}
           </div>
         </aside>
       </div>
@@ -723,10 +845,11 @@ function initMockTests() {
     await saveCurrentAnswer(false);
     clearRuntimeTimers();
 
+    const lang = getLang();
     const finishBtn = document.getElementById('finishExamBtn');
     if (finishBtn) {
       finishBtn.disabled = true;
-      finishBtn.textContent = 'Evaluating Answers...';
+      finishBtn.textContent = lang === 'ta' ? 'விடைகள் மதிப்பிடப்படுகின்றன...' : 'Evaluating Answers...';
     }
 
     const elapsedSeconds = Math.min(
@@ -741,11 +864,11 @@ function initMockTests() {
         questionId: q.id && /^[0-9a-f-]{36}$/i.test(q.id) ? q.id : null,
         questionType: String(q.question_type || 'mcq').toLowerCase(),
         unitNumber: Number(q.unit_number || 1),
-        questionText: q.question_en || q.prompt_en || '',
+        questionText: lang === 'ta' ? (q.question_ta || q.prompt_ta || q.question_en || q.prompt_en || '') : (q.question_en || q.prompt_en || ''),
         studentAnswer: String(activeAnswers[qKey] || ''),
         correctAnswer: String(q.correct_answer || ''),
-        modelAnswer: String(q.model_answer_en || q.correct_answer || ''),
-        explanation: String(q.explanation_en || ''),
+        modelAnswer: String(lang === 'ta' ? (q.model_answer_ta || q.model_answer_en || q.correct_answer_ta || q.correct_answer || '') : (q.model_answer_en || q.correct_answer || '')),
+        explanation: String(lang === 'ta' ? (q.explanation_ta || q.explanation_en || '') : (q.explanation_en || '')),
         markingScheme: Array.isArray(q.marking_scheme_json) ? q.marking_scheme_json : [],
         maxMarks: Number(q.marks || 1),
         isMarkedForReview: Boolean(reviewFlags[qKey])
@@ -794,11 +917,15 @@ function initMockTests() {
           awardedM += row.marksAwarded;
           return {
             ...it,
+            feedbackEn: row.isCorrect ? 'Correct objective answer.' : 'Answer did not match key.',
+            feedbackTa: row.isCorrect ? 'சரியான பதில்.' : 'பதில் எதிர்பார்க்கப்படும் விடையுடன் பொருந்தவில்லை.',
             marksAwarded: row.marksAwarded,
             isCorrect: row.isCorrect,
             evaluationMethod: 'programmatic',
             isAiEstimated: false,
-            feedback: row.isCorrect ? 'Correct objective answer.' : 'Answer did not match key.',
+            feedback: row.isCorrect
+              ? (lang === 'ta' ? 'சரியான பதில்.' : 'Correct objective answer.')
+              : (lang === 'ta' ? 'பதில் எதிர்பார்க்கப்படும் விடையுடன் பொருந்தவில்லை.' : 'Answer did not match key.'),
             correctAnswer: revealNow ? it.correctAnswer : null,
             modelAnswer: revealNow ? it.modelAnswer : null,
             explanation: revealNow ? it.explanation : null
@@ -806,13 +933,21 @@ function initMockTests() {
         }
         return {
           ...it,
+          feedbackEn: it.studentAnswer.trim()
+            ? 'Submitted for step-marking review (AI grader unavailable offline; marks not fabricated).'
+            : 'No answer submitted.',
+          feedbackTa: it.studentAnswer.trim()
+            ? 'படிநிலை மதிப்பீட்டிற்காக சமர்ப்பிக்கப்பட்டது (ஆஃப்லைன் நிலையில் AI மதிப்பீடு கிடைக்கவில்லை).'
+            : 'விடை சமர்ப்பிக்கப்படவில்லை.',
           marksAwarded: 0,
           isCorrect: false,
           evaluationMethod: it.studentAnswer.trim() ? 'pending' : 'programmatic',
           isAiEstimated: false,
           feedback: it.studentAnswer.trim()
-            ? 'Submitted for step-marking review (AI grader unavailable offline; marks not fabricated).'
-            : 'No answer submitted.',
+            ? (lang === 'ta'
+              ? 'படிநிலை மதிப்பீட்டிற்காக சமர்ப்பிக்கப்பட்டது (ஆஃப்லைன் நிலையில் AI மதிப்பீடு கிடைக்கவில்லை).'
+              : 'Submitted for step-marking review (AI grader unavailable offline; marks not fabricated).')
+            : (lang === 'ta' ? 'விடை சமர்ப்பிக்கப்படவில்லை.' : 'No answer submitted.'),
           correctAnswer: revealNow ? it.correctAnswer : null,
           modelAnswer: revealNow ? it.modelAnswer : null,
           explanation: revealNow ? it.explanation : null
@@ -828,7 +963,7 @@ function initMockTests() {
         totalMarks: totalM,
         marksObtained: awardedM,
         percentage: pct,
-        overallRemark: evaluationNote || 'Objective grading complete.',
+        overallRemark: evaluationNote || '',
         results
       };
     }
@@ -864,7 +999,9 @@ function initMockTests() {
         });
       }
     } else if (!authContext || !authContext.user) {
-      evaluationNote = 'Guest Mode: Sign in with Supabase to permanently store exam attempts & unlock AI step-marking.';
+      evaluationNote = lang === 'ta'
+        ? 'விருந்தினர் முறை: தேர்வு முடிவுகளை நிரந்தரமாகச் சேமிக்கவும் AI மதிப்பீட்டைப் பெறவும் Supabase மூலம் உள்நுழையவும்.'
+        : 'Guest Mode: Sign in with Supabase to permanently store exam attempts & unlock AI step-marking.';
     }
 
     if (saveOk) {
@@ -873,6 +1010,8 @@ function initMockTests() {
 
     renderEvaluationResults({
       title: activeSession.testTitle,
+      subjectId: activeSession.subjectId,
+      testId: activeSession.testId,
       timeTaken: elapsedSeconds,
       isAutoSubmit,
       evaluation: evalPayload,
@@ -898,6 +1037,7 @@ function initMockTests() {
     const ansByKey = new Map((savedAnswerRows || []).map((r) => [r.question_key, r]));
     const studentAnswers = {};
 
+    const lang = getLang();
     const results = snapshot.map((q, idx) => {
       const k = getQuestionKey(q, idx);
       const row = ansByKey.get(k);
@@ -911,15 +1051,19 @@ function initMockTests() {
         isCorrect: row ? row.is_correct : false,
         isAiEstimated: row ? row.is_ai_estimated : false,
         evaluationMethod: (row && row.evaluation_method) || 'programmatic',
-        feedback: (row && (row.feedback_en || row.feedback_ta)) || '',
+        feedbackEn: (row && row.feedback_en) || '',
+        feedbackTa: (row && row.feedback_ta) || '',
+        feedback: (row && (lang === 'ta' ? (row.feedback_ta || row.feedback_en) : (row.feedback_en || row.feedback_ta))) || '',
         correctAnswer: revealNow ? (q.correct_answer || '') : null,
-        modelAnswer: revealNow ? (q.model_answer_en || '') : null,
-        explanation: revealNow ? (q.explanation_en || '') : null
+        modelAnswer: revealNow ? (lang === 'ta' ? (q.model_answer_ta || q.model_answer_en || '') : (q.model_answer_en || '')) : null,
+        explanation: revealNow ? (lang === 'ta' ? (q.explanation_ta || q.explanation_en || '') : (q.explanation_en || '')) : null
       };
     });
 
     renderEvaluationResults({
       title: attemptObj.test_title || 'Recorded Mock Exam',
+      subjectId: attemptObj.subject_id || '',
+      testId: attemptObj.test_id || null,
       timeTaken: Number(attemptObj.time_taken_seconds || 0),
       isAutoSubmit: attemptObj.status === 'auto_submitted',
       evaluation: {
@@ -935,21 +1079,30 @@ function initMockTests() {
       answers: studentAnswers,
       saveOk: true,
       saveError: '',
-      evaluationNote: 'Loaded from Supabase exam records'
+      evaluationNote: '',
+      fromRecords: true
     });
   }
 
-  function renderEvaluationResults({ title, timeTaken, isAutoSubmit, evaluation, questions, answers, saveOk, saveError, evaluationNote }) {
+  function renderEvaluationResults(payload) {
+    lastResultPayload = payload;
+    const { title, subjectId, testId, timeTaken, isAutoSubmit, evaluation, questions, answers, saveOk, saveError, evaluationNote, fromRecords } = payload;
+    const lang = getLang();
+
     catalogView.classList.add('hidden');
     runnerView.classList.add('hidden');
     resultsView.classList.remove('hidden');
 
     const revealNote = !evaluation.answersRevealed && evaluation.revealAnswersAt
-      ? `<div class="form-feedback visible info" style="margin-bottom:14px;">Official Answer Keys &amp; Solutions are scheduled by administrator to reveal on <strong>${ui.escapeHtml(new Date(evaluation.revealAnswersAt).toLocaleString())}</strong>. Your marks and attempt are safely recorded.</div>`
+      ? `<div class="form-feedback visible info" style="margin-bottom:14px;">${lang === 'ta'
+          ? `சரியான விடைக்குறிப்பு மற்றும் தீர்வுகள் <strong>${ui.escapeHtml(new Date(evaluation.revealAnswersAt).toLocaleString())}</strong> அன்று வெளியிடப்படும்.`
+          : `Official Answer Keys &amp; Solutions are scheduled by administrator to reveal on <strong>${ui.escapeHtml(new Date(evaluation.revealAnswersAt).toLocaleString())}</strong>. Your marks and attempt are safely recorded.`}</div>`
       : '';
 
     const networkRetryHtml = !saveOk
-      ? `<div class="form-feedback visible error" style="margin-bottom:14px;">Could not sync attempt to Supabase (${ui.escapeHtml(saveError)}). Your local backup draft is preserved.</div>`
+      ? `<div class="form-feedback visible error" style="margin-bottom:14px;">${lang === 'ta'
+          ? `Supabase-இல் சேமிக்க முடியவில்லை (${ui.escapeHtml(saveError)}). உள்ளூர் நகல் பாதுகாக்கப்பட்டுள்ளது.`
+          : `Could not sync attempt to Supabase (${ui.escapeHtml(saveError)}). Your local backup draft is preserved.`}</div>`
       : '';
 
     // Unit-wise strong/weak breakdown
@@ -960,51 +1113,75 @@ function initMockTests() {
       unitBuckets[u].awarded += Number(r.marksAwarded || 0);
       unitBuckets[u].max += Number(r.maxMarks || 0);
     });
+    const unitLabelWord = txt('exam.unit_label', 'Unit', 'அலகு');
     const unitSummaryHtml = Object.values(unitBuckets).map((u) => {
       const pct = u.max > 0 ? Math.round((u.awarded / u.max) * 100) : 0;
-      return `<span class="badge ${pct >= 60 ? 'badge-green' : 'badge-amber'}">Unit ${u.unit}: ${u.awarded}/${u.max} (${pct}%)</span>`;
+      return `<span class="badge ${pct >= 60 ? 'badge-green' : 'badge-amber'}">${ui.escapeHtml(unitLabelWord)} ${u.unit}: ${u.awarded}/${u.max} (${pct}%)</span>`;
     }).join(' ');
 
     const reviewHtml = questions.map((q, idx) => {
       const qKey = getQuestionKey(q, idx);
       const item = (evaluation.results || []).find((r) => r.questionKey === qKey) || {};
-      const prompt = q.question_en || q.prompt_en || '';
-      const given = answers[qKey] || '';
+      const prompt = getLocalizedQuestionPrompt(q);
+      const rawGiven = answers[qKey] || '';
+      const displayGiven = rawGiven ? formatOptionOrAnswerForLang(q, rawGiven) : txt('result.not_answered', 'Not answered', 'விடை அளிக்கப்படவில்லை');
+      const rawKeyAnswer = item.correctAnswer || (evaluation.answersRevealed ? (q.correct_answer || '') : '');
+      const displayKeyAnswer = lang === 'ta' && q.correct_answer_ta ? q.correct_answer_ta : formatOptionOrAnswerForLang(q, rawKeyAnswer);
+      const modelAns = lang === 'ta'
+        ? (q.model_answer_ta || (item.modelAnswer && q.model_answer_en !== item.modelAnswer ? item.modelAnswer : '') || q.model_answer_en || '')
+        : (item.modelAnswer || q.model_answer_en || '');
+      const explanationText = lang === 'ta'
+        ? (q.explanation_ta || (item.explanation && q.explanation_en !== item.explanation ? item.explanation : '') || q.explanation_en || '')
+        : (item.explanation || q.explanation_en || '');
+      const localizedFeedback = lang === 'ta'
+        ? (item.feedbackTa || (item.feedback === 'Correct objective answer.' ? 'சரியான பதில்.' : item.feedback === 'Answer did not match key.' ? 'பதில் எதிர்பார்க்கப்படும் விடையுடன் பொருந்தவில்லை.' : item.feedback === 'No answer submitted.' ? 'விடை சமர்ப்பிக்கப்படவில்லை.' : item.feedback) || '')
+        : (item.feedbackEn || item.feedback || '');
+
+      const typeLabelObj = examBank.QUESTION_TYPE_LABELS && examBank.QUESTION_TYPE_LABELS[q.question_type];
+      const typeLabel = typeLabelObj ? (typeLabelObj[lang] || typeLabelObj.en) : String(q.question_type || 'mcq').replace(/_/g, ' ');
 
       return `
         <article class="card" style="margin-bottom:14px; border-color:${item.isCorrect ? 'rgba(16,185,129,0.35)' : 'rgba(245,158,11,0.35)'};">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:8px;">
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <span class="badge ${item.isCorrect ? 'badge-green' : 'badge-amber'}">
-                Marks: ${item.marksAwarded ?? 0} / ${item.maxMarks ?? q.marks}
+                ${ui.escapeHtml(txt('result.marks_label', 'Marks', 'மதிப்பெண்கள்'))}: ${item.marksAwarded ?? 0} / ${item.maxMarks ?? q.marks}
               </span>
-              <span class="badge badge-blue">Unit ${q.unit_number || 1} • ${ui.escapeHtml(String(q.question_type || 'mcq').replace(/_/g, ' '))}</span>
-              ${item.isAiEstimated ? '<span class="badge badge-indigo">AI-Estimated Step Mark</span>' : ''}
+              <span class="badge badge-blue">${ui.escapeHtml(unitLabelWord)} ${q.unit_number || 1} • ${ui.escapeHtml(typeLabel)}</span>
+              ${item.isAiEstimated ? `<span class="badge badge-indigo">${ui.escapeHtml(txt('result.ai_estimated', 'AI-Estimated Step Mark', 'AI மதிப்பிட்ட படிநிலை மதிப்பெண்'))}</span>` : ''}
             </div>
-            <span class="text-dim" style="font-size:12px;">Q${idx + 1}</span>
+            <span class="text-dim" style="font-size:12px;">${lang === 'ta' ? `வினா ${idx + 1}` : `Q${idx + 1}`}</span>
           </div>
 
           <h3 style="font-size:15px; margin-bottom:8px;">${ui.escapeHtml(prompt)}</h3>
           <p style="font-size:13px; margin-bottom:6px;">
-            <strong>Your Answer:</strong>
-            <span class="text-secondary">${ui.escapeHtml(given || 'Not answered')}</span>
+            <strong>${ui.escapeHtml(txt('result.your_answer', 'Your Answer', 'உங்கள் விடை'))}:</strong>
+            <span class="text-secondary">${ui.escapeHtml(displayGiven)}</span>
           </p>
-          ${item.feedback ? `<p style="font-size:13px; color:var(--accent-hover); margin-bottom:8px;"><strong>Evaluation Feedback:</strong> ${ui.escapeHtml(item.feedback)}</p>` : ''}
+          ${localizedFeedback ? `<p style="font-size:13px; color:var(--accent-hover); margin-bottom:8px;"><strong>${ui.escapeHtml(txt('result.evaluation_feedback', 'Evaluation Feedback', 'மதிப்பீட்டுக் கருத்து'))}:</strong> ${ui.escapeHtml(localizedFeedback)}</p>` : ''}
 
           ${
             evaluation.answersRevealed
               ? `
                 <div style="padding:10px 12px; border-radius:8px; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); font-size:13px; color:var(--text-secondary);">
-                  ${item.correctAnswer ? `<p style="color:var(--success); margin-bottom:6px;"><strong>Expected Answer Key:</strong> ${ui.escapeHtml(item.correctAnswer)}</p>` : ''}
-                  ${item.modelAnswer ? `<pre style="white-space:pre-wrap; font-family:inherit; margin-bottom:6px;">${ui.escapeHtml(item.modelAnswer)}</pre>` : ''}
-                  ${item.explanation ? `<p class="text-dim"><strong>Explanation:</strong> ${ui.escapeHtml(item.explanation)}</p>` : ''}
+                  ${displayKeyAnswer ? `<p style="color:var(--success); margin-bottom:6px;"><strong>${ui.escapeHtml(txt('result.expected_key', 'Expected Answer Key', 'எதிர்பார்க்கப்படும் சரியான விடை'))}:</strong> ${ui.escapeHtml(displayKeyAnswer)}</p>` : ''}
+                  ${modelAns ? `<pre style="white-space:pre-wrap; font-family:inherit; margin-bottom:6px;">${ui.escapeHtml(modelAns)}</pre>` : ''}
+                  ${explanationText ? `<p class="text-dim"><strong>${ui.escapeHtml(txt('result.explanation', 'Explanation', 'விளக்கம்'))}:</strong> ${ui.escapeHtml(explanationText)}</p>` : ''}
                 </div>
               `
-              : '<p class="text-dim" style="font-size:12px;">Answer key hidden until scheduled reveal time.</p>'
+              : `<p class="text-dim" style="font-size:12px;">${ui.escapeHtml(txt('result.key_hidden', 'Answer key hidden until scheduled reveal time.', 'நிர்வாகி நிர்ணயித்த நேரத்திற்குப் பிறகே விடைக்குறிப்பு வெளியிடப்படும்.'))}</p>`
           }
         </article>
       `;
     }).join('');
+
+    const localizedExamTitle = resolveLocalizedExamTitle(title, subjectId, { testId });
+    const localizedRemark = evaluation.overallRemark && evaluation.overallRemark !== 'Objective grading complete.'
+      ? evaluation.overallRemark
+      : txt('result.objective_complete', 'Objective grading complete.', 'புறவய வினா மதிப்பீடு முடிந்தது.');
+    const resolvedNote = fromRecords
+      ? txt('result.loaded_records', 'Loaded from Supabase examination records', 'Supabase தேர்வுப் பதிவுகளிலிருந்து பெறப்பட்டது')
+      : (evaluationNote || '');
 
     resultsView.innerHTML = `
       ${networkRetryHtml}
@@ -1012,30 +1189,31 @@ function initMockTests() {
       <div class="welcome-banner" style="margin-bottom:20px;">
         <div>
           <span class="badge ${Number(evaluation.percentage) >= 60 ? 'badge-green' : 'badge-amber'}" style="margin-bottom:8px;">
-            ${isAutoSubmit ? 'Time Expired — Auto-Submitted' : 'Examination Evaluated'}
+            ${isAutoSubmit ? ui.escapeHtml(txt('result.auto_submitted', 'Time Expired — Auto-Submitted', 'நேரம் முடிந்தது — தானாக சமர்ப்பிக்கப்பட்டது')) : ui.escapeHtml(txt('result.evaluated', 'Examination Evaluated', 'தேர்வு மதிப்பிடப்பட்டது'))}
           </span>
           <h2 style="font-size:26px; font-weight:800;">
-            ${ui.escapeHtml(title)}: ${evaluation.marksObtained} / ${evaluation.totalMarks} (${evaluation.percentage}%)
+            ${ui.escapeHtml(localizedExamTitle)}: ${evaluation.marksObtained} / ${evaluation.totalMarks} (${evaluation.percentage}%)
           </h2>
           <p class="text-muted" style="font-size:13.5px; margin-top:4px;">
-            Time used: ${formatTimer(timeTaken)} ${evaluation.overallRemark ? `• ${ui.escapeHtml(evaluation.overallRemark)}` : ''}
+            ${ui.escapeHtml(txt('result.time_used', 'Time Used', 'பயன்படுத்திய நேரம்'))}: ${formatTimer(timeTaken)} ${localizedRemark ? `• ${ui.escapeHtml(localizedRemark)}` : ''}
           </p>
-          ${evaluationNote ? `<p class="text-dim" style="font-size:12px; margin-top:4px;">${ui.escapeHtml(evaluationNote)}</p>` : ''}
+          ${resolvedNote ? `<p class="text-dim" style="font-size:12px; margin-top:4px;">${ui.escapeHtml(resolvedNote)}</p>` : ''}
           <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">${unitSummaryHtml}</div>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:10px;">
-          <a href="exam-analytics.html" class="btn btn-secondary">View Exam Analytics</a>
-          <button type="button" id="backToTestsBtn" class="btn btn-primary">All Mock Tests</button>
+          <a href="exam-analytics.html" class="btn btn-secondary">${ui.escapeHtml(txt('result.view_analytics', 'View Exam Analytics', 'தேர்வு பகுப்பாய்வைக் காண்க'))}</a>
+          <button type="button" id="backToTestsBtn" class="btn btn-primary">${ui.escapeHtml(txt('result.all_mock_tests', 'All Mock Tests', 'அனைத்து மாதிரித் தேர்வுகள்'))}</button>
         </div>
       </div>
 
-      <h3 style="font-size:17px; font-weight:700; margin-bottom:12px;">Detailed Question-by-Question Breakdown</h3>
+      <h3 style="font-size:17px; font-weight:700; margin-bottom:12px;">${ui.escapeHtml(txt('result.breakdown_title', 'Detailed Question-by-Question Breakdown', 'ஒவ்வொரு வினாவிற்குமான விரிவான மதிப்பீடு'))}</h3>
       ${reviewHtml}
     `;
 
     document.getElementById('backToTestsBtn').addEventListener('click', () => {
       resultsView.classList.add('hidden');
       catalogView.classList.remove('hidden');
+      lastResultPayload = null;
       renderCatalog();
     });
   }
@@ -1139,7 +1317,20 @@ function initMockTests() {
   window.addEventListener('accountify:language-changed', () => {
     if (!authContext) return;
     populateBuilderControls();
-    if (!catalogView.classList.contains('hidden')) renderCatalog();
+    if (!catalogView.classList.contains('hidden')) {
+      renderCatalog();
+    }
+    if (!runnerView.classList.contains('hidden') && activeSession) {
+      const curQ = activeSession.questions[currentQuestionIndex];
+      if (curQ) {
+        activeAnswers[getQuestionKey(curQ, currentQuestionIndex)] = readCurrentWidgetValue();
+        persistLocalDraft();
+      }
+      renderRunnerQuestion();
+    }
+    if (!resultsView.classList.contains('hidden') && lastResultPayload) {
+      renderEvaluationResults(lastResultPayload);
+    }
   });
 
   if (window.AccountifyAuthContext) {

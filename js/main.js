@@ -421,6 +421,34 @@ window.AccountifyUI = (function () {
    * Public Landing Navbar mobile drawer behavior.
    */
   function initPublicNavbar() {
+    const publicLangButtons = document.querySelectorAll('[data-public-lang]');
+    if (publicLangButtons.length && window.AccountifyI18n) {
+      const syncPublicLangBtns = (activeLang) => {
+        publicLangButtons.forEach((btn) => {
+          const isMatch = btn.getAttribute('data-public-lang') === activeLang;
+          btn.classList.toggle('active', isMatch);
+          btn.setAttribute('aria-pressed', String(isMatch));
+        });
+      };
+      syncPublicLangBtns(window.AccountifyI18n.getLanguage());
+      window.AccountifyI18n.applyDomTranslations();
+
+      publicLangButtons.forEach((btn) => {
+        if (btn.dataset.langBound) return;
+        btn.dataset.langBound = '1';
+        btn.addEventListener('click', () => {
+          const next = btn.getAttribute('data-public-lang') || 'en';
+          try {
+            sessionStorage.setItem('accountify_lang_manual_override', '1');
+          } catch (_) {
+            // Ignore
+          }
+          window.AccountifyI18n.setLanguage(next);
+          syncPublicLangBtns(next);
+        });
+      });
+    }
+
     const menuBtn = document.getElementById('publicMobileMenuBtn');
     const drawer = document.getElementById('publicMobileDrawer');
     if (!menuBtn || !drawer) return;

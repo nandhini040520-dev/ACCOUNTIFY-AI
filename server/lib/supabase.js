@@ -83,7 +83,9 @@ export async function verifySupabaseHealth() {
       };
     }
 
-    const { error: dbErr, status: dbStatus } = await client
+    // Catalog tables intentionally deny anonymous reads; probe with server credentials.
+    const databaseClient = createServiceSupabaseClient() || client;
+    const { error: dbErr, status: dbStatus } = await databaseClient
       .from('learning_subjects')
       .select('id')
       .limit(1);

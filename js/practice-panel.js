@@ -19,6 +19,7 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
   if (!ui) return;
 
   let evalLang = (i18n && i18n.getLanguage() === 'ta') ? 'ta' : 'en';
+  let lastEvalPayload = null;
   let allSubjects = [];
   let sampleQuestionsBySubject = {};
   let practiceBankItems = [];
@@ -29,6 +30,14 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
   let isSubmitting = false;
   let eventsBound = false;
   let realtimeCleanup = null;
+
+  function isTa() {
+    return (i18n ? i18n.getLanguage() : evalLang) === 'ta';
+  }
+
+  function t(key, fallback) {
+    return i18n ? i18n.t(key, fallback) : (fallback || key);
+  }
 
   function showNotice(msg, type) {
     const el = document.getElementById('practiceAuthNotice');
@@ -103,8 +112,9 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const sel = document.getElementById('practiceSubjectSelect');
     if (!sel) return;
 
+    const ta = isTa();
     const prev = selectedId || sel.value || (allSubjects[0] && allSubjects[0].id) || 'financial-accounting';
-    sel.innerHTML = allSubjects.map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.name)}</option>`).join('');
+    sel.innerHTML = allSubjects.map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(ta && s.name_ta ? s.name_ta : s.name)}</option>`).join('');
     if (allSubjects.some((s) => s.id === prev)) sel.value = prev;
     populateChaptersSelect();
     renderSampleButtons();
@@ -115,11 +125,12 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const chapSel = document.getElementById('practiceChapterSelect');
     if (!subjSel || !chapSel) return;
 
+    const ta = isTa();
     const subj = allSubjects.find((s) => s.id === subjSel.value);
     const chapters = (subj && Array.isArray(subj.chapters)) ? subj.chapters : [];
 
-    chapSel.innerHTML = `<option value="">General / All Chapters</option>${chapters
-      .map((ch) => `<option value="${ui.escapeHtml(ch.key)}">${ui.escapeHtml(`${ch.unit ? `${ch.unit}: ` : ''}${ch.title}`)}</option>`)
+    chapSel.innerHTML = `<option value="">${ui.escapeHtml(ta ? 'பொது / அனைத்து அத்தியாயங்கள்' : 'General / All Chapters')}</option>${chapters
+      .map((ch) => `<option value="${ui.escapeHtml(ch.key)}">${ui.escapeHtml(`${ch.unit ? `${ch.unit}: ` : ''}${ta && ch.title_ta ? ch.title_ta : ch.title}`)}</option>`)
       .join('')}`;
 
     if (selectedChapterKey && chapters.some((c) => c.key === selectedChapterKey)) {
@@ -132,9 +143,10 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const bar = document.getElementById('practiceSampleBar');
     if (!subjSel || !bar) return;
 
+    const ta = isTa();
     const items = (sampleQuestionsBySubject[subjSel.value] || []).slice(0, 4);
     if (items.length === 0) {
-      bar.innerHTML = '<span class="text-dim" style="font-size:12px;">Enter any custom question above.</span>';
+      bar.innerHTML = `<span class="text-dim" style="font-size:12px;">${ui.escapeHtml(ta ? 'மேலே உங்கள் சொந்த வினாவை உள்ளிடவும்.' : 'Enter any custom question above.')}</span>`;
       return;
     }
 
@@ -172,13 +184,15 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
   function renderEvaluationReport(evaluation, meta) {
     const area = document.getElementById('practiceResultArea');
     if (!area || !evaluation) return;
+    lastEvalPayload = { evaluation, meta };
+    const ta = isTa();
 
     if (evaluation.evaluationUncertain) {
       area.innerHTML = `
         <div style="background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.45); border-radius:var(--radius-md); padding:16px;">
-          <span class="badge badge-amber" style="margin-bottom:8px;">Evaluation Uncertain — Clarification Needed</span>
-          <p style="font-size:14px; line-height:1.6;">${ui.escapeHtml(evaluation.uncertaintyReason || evaluation.overallFeedback || 'The question or working is missing required values to grade fairly.')}</p>
-          <p class="text-muted" style="font-size:13px; margin-top:8px;">Update the question details or working steps and re-submit.</p>
+          <span class="badge badge-amber" style="margin-bottom:8px;">${ui.escapeHtml(ta ? 'மதிப்பீடு நிச்சயமற்றது — கூடுதல் விவரம் தேவை' : 'Evaluation Uncertain — Clarification Needed')}</span>
+          <p style="font-size:14px; line-height:1.6;">${ui.escapeHtml(evaluation.uncertaintyReason || evaluation.overallFeedback || (ta ? 'வினா அல்லது செயல்முறைப் படிகளில் தேவையான மதிப்புகள் இல்லை.' : 'The question or working is missing required values to grade fairly.'))}</p>
+          <p class="text-muted" style="font-size:13px; margin-top:8px;">${ui.escapeHtml(ta ? 'வினா விவரங்கள் அல்லது செயல்முறைப் படிகளைப் புதுப்பித்து மீண்டும் சமர்ப்பிக்கவும்.' : 'Update the question details or working steps and re-submit.')}</p>
         </div>
       `;
       return;
@@ -190,10 +204,10 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
 
     const breakdownHtml = Array.isArray(evaluation.markingBreakdown) && evaluation.markingBreakdown.length
       ? `<div style="margin-top:14px;">
-          <h3 style="font-size:14px; font-weight:750; margin-bottom:8px;">Step-by-Step Marking Breakdown</h3>
+          <h3 style="font-size:14px; font-weight:750; margin-bottom:8px;">${ui.escapeHtml(t('practice.marking_breakdown', 'Step-by-Step Marking Breakdown'))}</h3>
           <div class="ai-table-scroll">
             <table class="ai-accounting-table">
-              <thead><tr><th>Criterion</th><th>Marks</th><th>Assessment Reason</th></tr></thead>
+              <thead><tr><th>${ui.escapeHtml(t('practice.criterion', 'Criterion'))}</th><th>${ui.escapeHtml(t('practice.marks_col', 'Marks'))}</th><th>${ui.escapeHtml(t('practice.reason_col', 'Assessment Reason'))}</th></tr></thead>
               <tbody>${evaluation.markingBreakdown.map((row) => `<tr><td><strong>${ui.escapeHtml(row.criterion || '')}</strong></td><td>${ui.escapeHtml(String(row.awardedMarks))} / ${ui.escapeHtml(String(row.maxMarks))}</td><td>${ui.escapeHtml(row.reason || '')}</td></tr>`).join('')}</tbody>
             </table>
           </div>
@@ -220,8 +234,8 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
       <div style="background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:16px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
           <div>
-            <span class="badge ${scoreBadge}">Score: ${ui.escapeHtml(String(evaluation.marksObtained))} / ${ui.escapeHtml(String(evaluation.maxMarks))} Marks (${ui.escapeHtml(String(pct))}%)</span>
-            ${evaluation.workingStepsPresent === false ? ' <span class="badge badge-amber">Missing Working Steps</span>' : ''}
+            <span class="badge ${scoreBadge}">${ui.escapeHtml(t('practice.score_label', 'Score'))}: ${ui.escapeHtml(String(evaluation.marksObtained))} / ${ui.escapeHtml(String(evaluation.maxMarks))} ${ui.escapeHtml(t('practice.marks_unit', 'Marks'))} (${ui.escapeHtml(String(pct))}%)</span>
+            ${evaluation.workingStepsPresent === false ? ` <span class="badge badge-amber">${ui.escapeHtml(t('practice.missing_working', 'Missing Working Steps'))}</span>` : ''}
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">${providerTag}${verBadge}</div>
         </div>
@@ -234,39 +248,40 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
       </div>
 
       ${breakdownHtml}
-      ${renderBulletList('Correct Steps', evaluation.correctSteps, 'badge-green')}
-      ${renderBulletList('Incorrect Steps', evaluation.incorrectSteps, 'badge-amber')}
-      ${renderBulletList('Missing Working Steps', evaluation.missingSteps, 'badge-amber')}
-      ${renderBulletList('Formula Mistakes', evaluation.formulaMistakes, 'badge-amber')}
-      ${renderBulletList('Calculation Errors', evaluation.calculationErrors, 'badge-amber')}
-      ${renderBulletList('Conceptual Mistakes', evaluation.conceptualMistakes, 'badge-amber')}
-      ${renderBulletList('Valid Alternative Methods', evaluation.alternativeValidMethods, 'badge-blue')}
+      ${renderBulletList(t('practice.correct_steps', 'Correct Steps'), evaluation.correctSteps, 'badge-green')}
+      ${renderBulletList(t('practice.incorrect_steps', 'Incorrect Steps'), evaluation.incorrectSteps, 'badge-amber')}
+      ${renderBulletList(t('practice.missing_steps', 'Missing Working Steps'), evaluation.missingSteps, 'badge-amber')}
+      ${renderBulletList(t('practice.formula_mistakes', 'Formula Mistakes'), evaluation.formulaMistakes, 'badge-amber')}
+      ${renderBulletList(t('practice.calc_errors', 'Calculation Errors'), evaluation.calculationErrors, 'badge-amber')}
+      ${renderBulletList(t('practice.concept_mistakes', 'Conceptual Mistakes'), evaluation.conceptualMistakes, 'badge-amber')}
+      ${renderBulletList(t('practice.alt_methods', 'Valid Alternative Methods'), evaluation.alternativeValidMethods, 'badge-blue')}
 
-      ${evaluation.mistakeAnalysis ? `<div class="drawer-section" style="margin-top:14px;"><h4>Detailed Mistake Analysis</h4><p style="font-size:13.5px; line-height:1.6;">${ui.escapeHtml(evaluation.mistakeAnalysis)}</p></div>` : ''}
+      ${evaluation.mistakeAnalysis ? `<div class="drawer-section" style="margin-top:14px;"><h4>${ui.escapeHtml(t('practice.mistake_analysis', 'Detailed Mistake Analysis'))}</h4><p style="font-size:13.5px; line-height:1.6;">${ui.escapeHtml(evaluation.mistakeAnalysis)}</p></div>` : ''}
 
       <div class="drawer-section" style="margin-top:14px; background:rgba(22,101,52,0.06); border:1px solid rgba(22,101,52,0.25); border-radius:var(--radius-sm); padding:14px;">
-        <h4 style="color:var(--success);">Complete Correct Solution &amp; Final Answer (AI-Estimated Evaluation Aid)</h4>
+        <h4 style="color:var(--success);">${ui.escapeHtml(t('practice.complete_solution', 'Complete Correct Solution & Final Answer (AI-Estimated Evaluation Aid)'))}</h4>
         ${solStepsHtml}
         ${tableHtml}
-        ${evaluation.correctFinalAnswer ? `<p style="font-size:14px; font-weight:750; margin-top:10px; color:var(--text-primary);">Final Answer: ${ui.escapeHtml(evaluation.correctFinalAnswer)}</p>` : ''}
+        ${evaluation.correctFinalAnswer ? `<p style="font-size:14px; font-weight:750; margin-top:10px; color:var(--text-primary);">${ui.escapeHtml(t('practice.final_answer', 'Final Answer'))}: ${ui.escapeHtml(evaluation.correctFinalAnswer)}</p>` : ''}
       </div>
 
-      ${renderBulletList('Suggestions for Improvement', evaluation.suggestionsForImprovement, 'badge-blue')}
+      ${renderBulletList(t('practice.suggestions', 'Suggestions for Improvement'), evaluation.suggestionsForImprovement, 'badge-blue')}
     `;
   }
 
   function renderHistoryList() {
     const listEl = document.getElementById('practiceHistoryList');
     if (!listEl) return;
+    const ta = isTa();
 
     const authCtx = window.AccountifyAuthContext;
     if (!authCtx || !authCtx.user) {
-      listEl.innerHTML = '<p class="text-muted" style="font-size:13.5px;">Sign in with Supabase as a student to save and revisit your AI practice evaluations.</p>';
+      listEl.innerHTML = `<p class="text-muted" style="font-size:13.5px;">${ui.escapeHtml(ta ? 'உங்கள் AI பயிற்சி மதிப்பீடுகளைச் சேமித்துப் பார்க்க மாணவராக Supabase-இல் உள்நுழையவும்.' : 'Sign in with Supabase as a student to save and revisit your AI practice evaluations.')}</p>`;
       return;
     }
 
     if (historyAttempts.length === 0) {
-      listEl.innerHTML = '<p class="text-muted" style="font-size:13.5px;">No saved AI practice evaluations yet in your Supabase history.</p>';
+      listEl.innerHTML = `<p class="text-muted" style="font-size:13.5px;">${ui.escapeHtml(ta ? 'உங்கள் Supabase வரலாற்றில் சேமிக்கப்பட்ட AI பயிற்சி மதிப்பீடுகள் எதுவும் இல்லை.' : 'No saved AI practice evaluations yet in your Supabase history.')}</p>`;
       return;
     }
 
@@ -277,13 +292,13 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
           <div class="card" style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:var(--bg-muted-panel);">
             <div style="min-width:220px; flex:1;">
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
-                <span class="badge badge-blue">${ui.escapeHtml(att.subject_id || 'Accountancy')}</span>
+                <span class="badge badge-blue">${ui.escapeHtml(att.subject_id || (ta ? 'கணக்கியல்' : 'Accountancy'))}</span>
                 <span class="badge ${pct >= 75 ? 'badge-green' : 'badge-amber'}">${ui.escapeHtml(String(att.marks_obtained))} / ${ui.escapeHtml(String(att.max_marks))} (${ui.escapeHtml(String(pct))}%)</span>
                 <span class="text-dim" style="font-size:11.5px;">${ui.escapeHtml(formatAttemptDate(att.created_at))}</span>
               </div>
               <p style="font-size:13.5px; font-weight:600;">${ui.escapeHtml((att.question_text || '').slice(0, 120))}</p>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" data-open-attempt="${idx}">Load Feedback</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-open-attempt="${idx}">${ui.escapeHtml(ta ? 'மதிப்பீட்டைத் திற' : 'Load Feedback')}</button>
           </div>
         `;
       }).join('')}
@@ -366,7 +381,7 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     isSubmitting = false;
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.innerHTML = '<span>Check Answer (AI Marking)</span>';
+      submitBtn.innerHTML = `<span>${ui.escapeHtml(t('practice.check_answer', 'Check Answer (AI Marking)'))}</span>`;
     }
 
     if (!res || !res.ok) {
@@ -399,14 +414,34 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
 
     document.querySelectorAll('[data-practice-lang]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const nextLang = btn.getAttribute('data-practice-lang') === 'ta' ? 'ta' : 'en';
+        evalLang = nextLang;
         document.querySelectorAll('[data-practice-lang]').forEach((b) => {
-          b.classList.remove('active');
-          b.setAttribute('aria-pressed', 'false');
+          const active = b.getAttribute('data-practice-lang') === evalLang;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
-        evalLang = btn.getAttribute('data-practice-lang') === 'ta' ? 'ta' : 'en';
+        if (i18n && i18n.getLanguage() !== evalLang) {
+          sessionStorage.setItem('accountify_lang_manual_override', '1');
+          i18n.setLanguage(evalLang);
+        }
       });
+    });
+
+    window.addEventListener('accountify:language-changed', (ev) => {
+      const next = (ev && ev.detail && ev.detail.lang === 'ta') ? 'ta' : (isTa() ? 'ta' : 'en');
+      evalLang = next;
+      document.querySelectorAll('[data-practice-lang]').forEach((b) => {
+        const active = b.getAttribute('data-practice-lang') === evalLang;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      populateSubjectsSelect();
+      renderPracticeBank();
+      renderHistoryList();
+      if (lastEvalPayload) {
+        renderEvaluationReport(lastEvalPayload.evaluation, lastEvalPayload.meta);
+      }
     });
 
     const form = document.getElementById('practiceForm');
@@ -552,7 +587,9 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
         question_en: eq.question_en,
         question_ta: eq.question_ta || '',
         solution: eq.model_answer_en || '',
+        solution_ta: eq.model_answer_ta || '',
         final_answer: eq.correct_answer || '',
+        final_answer_ta: eq.correct_answer_ta || '',
         verification_status: eq.is_verified ? 'verified' : 'practice_bank',
         source_url: ''
       });
@@ -586,6 +623,7 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
   function renderPracticeBank() {
     const listEl = document.getElementById('practiceBankList');
     if (!listEl) return;
+    const ta = isTa();
 
     const activeSubject = (document.getElementById('practiceSubjectSelect') || {}).value || 'all';
     const q = bankFilters.query.trim().toLowerCase();
@@ -603,35 +641,40 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
       if (bankFilters.marks !== 'all' && String(item.marks) !== String(bankFilters.marks)) return false;
       if (bankFilters.type !== 'all' && String(item.question_type || '').toLowerCase() !== bankFilters.type.toLowerCase()) return false;
       if (!q) return true;
-      return `${item.question_en} ${item.chapter_name} ${item.unit_label}`.toLowerCase().includes(q);
+      return `${item.question_en} ${item.question_ta || ''} ${item.chapter_name} ${item.unit_label}`.toLowerCase().includes(q);
     });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = '<div style="padding:14px; grid-column:1/-1;" class="text-muted">No matching practice questions for the current filter. Select "All Marks" or "All Units" above, or type any custom question below.</div>';
+      listEl.innerHTML = `<div style="padding:14px; grid-column:1/-1;" class="text-muted">${ui.escapeHtml(ta ? 'தற்போதைய வடிப்பானுக்குப் பொருந்தும் பயிற்சி வினாக்கள் இல்லை. மேலே "அனைத்து மதிப்பெண்கள்" அல்லது "அனைத்து அலகுகள்" என்பதைத் தேர்ந்தெடுக்கவும்.' : 'No matching practice questions for the current filter. Select "All Marks" or "All Units" above, or type any custom question below.')}</div>`;
       return;
     }
 
-    listEl.innerHTML = filtered.slice(0, 18).map((item, idx) => `
+    listEl.innerHTML = filtered.slice(0, 18).map((item, idx) => {
+      const displayQ = (ta && item.question_ta) ? item.question_ta : item.question_en;
+      const displaySol = (ta && item.solution_ta) ? item.solution_ta : item.solution;
+      const displayAns = (ta && item.final_answer_ta) ? item.final_answer_ta : item.final_answer;
+      return `
       <article class="card" style="padding:12px 14px; background:var(--bg-muted-panel); display:flex; flex-direction:column; gap:8px;">
         <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
-          <span class="badge badge-indigo">${ui.escapeHtml(String(item.marks))} Marks</span>
-          <span class="badge badge-blue">${ui.escapeHtml(item.unit_label || 'Unit 1')}</span>
+          <span class="badge badge-indigo">${ui.escapeHtml(String(item.marks))} ${ui.escapeHtml(t('practice.marks_unit', 'Marks'))}</span>
+          <span class="badge badge-blue">${ui.escapeHtml(item.unit_label || (ta ? 'அலகு 1' : 'Unit 1'))}</span>
           <span class="badge">${ui.escapeHtml(String(item.question_type || 'numerical').replace(/_/g, ' '))}</span>
         </div>
-        <p style="font-size:13px; line-height:1.45; font-weight:600; flex:1;">${ui.escapeHtml(item.question_en)}</p>
-        ${(item.solution || item.final_answer)
+        <p style="font-size:13px; line-height:1.45; font-weight:600; flex:1;">${ui.escapeHtml(displayQ)}</p>
+        ${(displaySol || displayAns)
           ? `<details style="font-size:12px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:6px; padding:6px 8px;">
-              <summary style="cursor:pointer; font-weight:600;">View Verified Solution</summary>
-              ${item.final_answer ? `<div style="margin-top:4px; color:var(--success);"><strong>Answer:</strong> ${ui.escapeHtml(item.final_answer)}</div>` : ''}
-              ${item.solution ? `<div style="margin-top:4px; white-space:pre-wrap;">${ui.escapeHtml(item.solution)}</div>` : ''}
+              <summary style="cursor:pointer; font-weight:600;">${ui.escapeHtml(ta ? 'சரிபார்க்கப்பட்ட தீர்வைக் காண்க' : 'View Verified Solution')}</summary>
+              ${displayAns ? `<div style="margin-top:4px; color:var(--success);"><strong>${ui.escapeHtml(ta ? 'விடை:' : 'Answer:')}</strong> ${ui.escapeHtml(displayAns)}</div>` : ''}
+              ${displaySol ? `<div style="margin-top:4px; white-space:pre-wrap;">${ui.escapeHtml(displaySol)}</div>` : ''}
             </details>`
           : ''}
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary btn-sm" data-load-bank-q="${idx}">Practice &amp; Check Answer</button>
-          ${item.source_url ? `<a href="${ui.escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Source ↗</a>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" data-load-bank-q="${idx}">${ui.escapeHtml(ta ? 'பயிற்சி செய்து விடையைச் சரிபார்க்கவும்' : 'Practice & Check Answer')}</button>
+          ${item.source_url ? `<a href="${ui.escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${ui.escapeHtml(ta ? 'மூலம் ↗' : 'Source ↗')}</a>` : ''}
         </div>
       </article>
-    `).join('');
+    `;
+    }).join('');
 
     listEl.querySelectorAll('[data-load-bank-q]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -639,7 +682,7 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
         if (!chosen) return;
         const qEl = document.getElementById('practiceQuestionInput');
         const mEl = document.getElementById('practiceMaxMarksSelect');
-        if (qEl) qEl.value = chosen.question_en;
+        if (qEl) qEl.value = (isTa() && chosen.question_ta) ? chosen.question_ta : chosen.question_en;
         if (mEl) {
           const hasOpt = Array.from(mEl.options).some((o) => o.value === String(chosen.marks));
           if (hasOpt) mEl.value = String(chosen.marks);

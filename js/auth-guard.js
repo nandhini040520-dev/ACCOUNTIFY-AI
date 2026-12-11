@@ -111,6 +111,11 @@ async function guardProtectedPage() {
         await supabase.auth.signOut();
       } finally {
         clearLocalAccountifyState();
+        try {
+          sessionStorage.removeItem('accountify_lang_manual_override');
+        } catch (_) {
+          // Ignore
+        }
         window.location.replace(requiresAdmin ? 'admin-login.html?logged_out=1' : 'login.html?logged_out=1');
       }
     }
@@ -126,19 +131,24 @@ async function guardProtectedPage() {
     };
 
     if (window.AccountifyI18n && profile && profile.preferred_language) {
-      let localLang = null;
+      let manualOverride = null;
       try {
-        localLang = localStorage.getItem('accountify_lang_v1');
+        manualOverride = sessionStorage.getItem('accountify_lang_manual_override');
       } catch (_) {
-        localLang = null;
+        manualOverride = null;
       }
-      if (!localLang) {
+      if (!manualOverride && profile.preferred_language !== window.AccountifyI18n.getLanguage()) {
         window.AccountifyI18n.setLanguage(profile.preferred_language, { silent: true, persistToDb: false });
       }
     }
 
     window.addEventListener('accountify:language-changed', async (e) => {
       const detail = e.detail || {};
+      try {
+        sessionStorage.setItem('accountify_lang_manual_override', '1');
+      } catch (_) {
+        // Ignore
+      }
       if (detail.persistToDb === false || !profile || profile.profileMissingInDb) return;
       try {
         const { data: updated } = await updateOwnProfile(verifiedUser.id, {

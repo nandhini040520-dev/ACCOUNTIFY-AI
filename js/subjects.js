@@ -180,11 +180,10 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
       const chapters = getSubjectChapters(subj);
       const completedCount = chapters.filter((ch) => Boolean(studiedChaptersMap[ch.key])).length;
       const titlePrimary = lang === 'ta' && subj.name_ta ? subj.name_ta : subj.name;
-      const titleSecondary = lang === 'ta' ? subj.name : (subj.name_ta || '');
       const desc = lang === 'ta' && subj.shortDesc_ta ? subj.shortDesc_ta : (subj.shortDesc || '');
       const previewTopics = chapters.slice(0, 3).map((ch) => {
         const cTitle = lang === 'ta' && ch.title_ta ? ch.title_ta : ch.title;
-        return `<li style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>${ui.escapeHtml(`${ch.unit}: ${cTitle}`)}</span>${studiedChaptersMap[ch.key] ? '<span class="badge badge-green" style="font-size:10px; padding:2px 6px;">Done</span>' : ''}</li>`;
+        return `<li style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>${ui.escapeHtml(`${ch.unit}: ${cTitle}`)}</span>${studiedChaptersMap[ch.key] ? `<span class="badge badge-green" style="font-size:10px; padding:2px 6px;">${lang === 'ta' ? 'முடிந்தது' : 'Done'}</span>` : ''}</li>`;
       }).join('');
 
       return `
@@ -198,7 +197,6 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
           </div>
           <div>
             <h3 style="font-size:17px; font-weight:750;">${ui.escapeHtml(titlePrimary)}</h3>
-            ${titleSecondary ? `<p style="font-size:12.5px; color:var(--brand-accent); margin-top:2px;">${ui.escapeHtml(titleSecondary)}</p>` : ''}
             <p style="margin-top:8px;">${ui.escapeHtml(desc)}</p>
           </div>
           ${previewTopics ? `<ul class="chapter-preview-list">${previewTopics}</ul>` : ''}
@@ -228,63 +226,62 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
 
   function renderActiveChapterDetail(subj, chapter) {
     const lang = getLang();
+    const isTa = lang === 'ta';
     if (!chapter) {
-      return '<div class="card" style="padding:16px;"><p class="text-muted">Chapters for this subject can be added in Admin CMS. Ask the AI Tutor or open Problem Solver below for instant help.</p></div>';
+      return `<div class="card" style="padding:16px;"><p class="text-muted">${ui.escapeHtml(isTa ? 'இந்தப் பாடத்திற்கான அத்தியாயங்களை Admin CMS மூலம் சேர்க்கலாம். உடனடி உதவிக்கு AI ஆசிரியர் அல்லது கணக்குத் தீர்வியைப் பயன்படுத்தவும்.' : 'Chapters for this subject can be added in Admin CMS. Ask the AI Tutor or open Problem Solver below for instant help.')}</p></div>`;
     }
 
     const isStudied = Boolean(studiedChaptersMap[chapter.key]);
-    const chTitle = lang === 'ta' && chapter.title_ta ? chapter.title_ta : chapter.title;
-    const explanationPrimary = lang === 'ta' && chapter.explanation_ta ? chapter.explanation_ta : chapter.explanation_en;
-    const explanationSecondary = lang === 'ta' ? chapter.explanation_en : chapter.explanation_ta;
-    const conceptsText = lang === 'ta' && chapter.concepts_ta ? chapter.concepts_ta : (chapter.concepts_en || '');
-    const practicalText = lang === 'ta' && chapter.practicalExample_ta ? chapter.practicalExample_ta : (chapter.practicalExample_en || '');
+    const chTitle = isTa && chapter.title_ta ? chapter.title_ta : chapter.title;
+    const explanationPrimary = isTa && chapter.explanation_ta ? chapter.explanation_ta : chapter.explanation_en;
+    const conceptsText = isTa && chapter.concepts_ta ? chapter.concepts_ta : (chapter.concepts_en || '');
+    const practicalText = isTa && chapter.practicalExample_ta ? chapter.practicalExample_ta : (chapter.practicalExample_en || '');
 
     return `
       <div class="chapter-reader-panel" style="display:flex; flex-direction:column; gap:14px; margin-top:10px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:14px;">
           <div>
-            <span class="badge badge-blue" style="margin-bottom:6px;">${ui.escapeHtml(chapter.unit || 'Unit')}</span>
+            <span class="badge badge-blue" style="margin-bottom:6px;">${ui.escapeHtml(chapter.unit || (isTa ? 'அலகு' : 'Unit'))}</span>
             <h3 style="font-size:16.5px; font-weight:750;">${ui.escapeHtml(chTitle)}</h3>
             ${chapter.topics && chapter.topics.length ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">${chapter.topics.map((t) => `<span class="badge badge-amber" style="font-size:11px;">${ui.escapeHtml(t)}</span>`).join('')}</div>` : ''}
           </div>
           <button type="button" id="markChapterStudiedBtn" class="btn btn-sm ${isStudied ? 'btn-secondary' : 'btn-primary'}">
-            ${isStudied ? (lang === 'ta' ? 'படித்து முடித்தது ✓' : 'Studied ✓') : (lang === 'ta' ? 'படித்ததாகக் குறிக்கவும்' : 'Mark Chapter Studied')}
+            ${isStudied ? (isTa ? 'படித்து முடித்தது ✓' : 'Studied ✓') : (isTa ? 'படித்ததாகக் குறிக்கவும்' : 'Mark Chapter Studied')}
           </button>
         </div>
 
         <div class="drawer-section">
-          <h4>${lang === 'ta' ? 'அத்தியாய விளக்கம் (தமிழ் & English)' : 'Chapter Explanation (English & தமிழ்)'}</h4>
+          <h4>${isTa ? 'அத்தியாய விளக்கம்' : 'Chapter Explanation'}</h4>
           <p style="font-size:14px; line-height:1.65;">${ui.escapeHtml(explanationPrimary || '')}</p>
-          ${explanationSecondary ? `<p style="font-size:13px; color:var(--text-secondary); margin-top:8px; padding-top:8px; border-top:1px dashed rgba(148,163,184,0.2);">${ui.escapeHtml(explanationSecondary)}</p>` : ''}
         </div>
 
         ${chapter.definitions && chapter.definitions.length
-          ? `<div class="drawer-section"><h4>Important Definitions</h4><ul class="drawer-list">${chapter.definitions.map((d) => `<li><strong>${ui.escapeHtml(d.term)}:</strong> ${ui.escapeHtml(d.def)}</li>`).join('')}</ul></div>`
+          ? `<div class="drawer-section"><h4>${isTa ? 'முக்கிய வரையறைகள்' : 'Important Definitions'}</h4><ul class="drawer-list">${chapter.definitions.map((d) => `<li><strong>${ui.escapeHtml(d.term)}:</strong> ${ui.escapeHtml(d.def)}</li>`).join('')}</ul></div>`
           : ''}
 
-        ${conceptsText ? `<div class="drawer-section"><h4>Accounting Concepts &amp; Standards</h4><p style="font-size:13.5px;">${ui.escapeHtml(conceptsText)}</p></div>` : ''}
+        ${conceptsText ? `<div class="drawer-section"><h4>${isTa ? 'கணக்கியல் கோட்பாடுகள் & தரநிலைகள்' : 'Accounting Concepts & Standards'}</h4><p style="font-size:13.5px;">${ui.escapeHtml(conceptsText)}</p></div>` : ''}
 
         ${chapter.formulas && chapter.formulas.length
-          ? `<div class="drawer-section"><h4>Key Formulas</h4>${chapter.formulas.map((f) => `<div class="drawer-formula">${ui.escapeHtml(f)}</div>`).join('')}</div>`
+          ? `<div class="drawer-section"><h4>${isTa ? 'முக்கிய சூத்திரங்கள்' : 'Key Formulas'}</h4>${chapter.formulas.map((f) => `<div class="drawer-formula">${ui.escapeHtml(f)}</div>`).join('')}</div>`
           : ''}
 
         ${chapter.solvedProblem
           ? `<div class="drawer-section">
-              <h4>Solved Problem &amp; Structured Table</h4>
+              <h4>${isTa ? 'தீர்க்கப்பட்ட கணக்கு & அட்டவணை' : 'Solved Problem & Structured Table'}</h4>
               <p style="font-size:13.5px; font-weight:600; color:var(--text-primary); margin-bottom:8px;">${ui.escapeHtml(chapter.solvedProblem.question || '')}</p>
               ${chapter.solvedProblem.steps && chapter.solvedProblem.steps.length ? `<ol style="padding-left:18px; font-size:13px; color:var(--text-secondary); display:flex; flex-direction:column; gap:4px;">${chapter.solvedProblem.steps.map((st) => `<li>${ui.escapeHtml(st)}</li>`).join('')}</ol>` : ''}
               ${renderSolvedTable(chapter.solvedProblem.table)}
             </div>`
           : ''}
 
-        ${practicalText ? `<div class="drawer-section"><h4>Practical Real-World Example</h4><p style="font-size:13.5px;">${ui.escapeHtml(practicalText)}</p></div>` : ''}
+        ${practicalText ? `<div class="drawer-section"><h4>${isTa ? 'நடைமுறை எடுத்துக்காட்டு' : 'Practical Real-World Example'}</h4><p style="font-size:13.5px;">${ui.escapeHtml(practicalText)}</p></div>` : ''}
 
         ${((chapter.examQuestions && chapter.examQuestions.length) || (chapter.practiceQuestions && chapter.practiceQuestions.length))
           ? `<div class="drawer-section">
-              <h4>Important Examination &amp; Practice Questions</h4>
+              <h4>${isTa ? 'முக்கியத் தேர்வு & பயிற்சி வினாக்கள்' : 'Important Examination & Practice Questions'}</h4>
               <ul class="drawer-list">
-                ${(chapter.examQuestions || []).map((q) => `<li><span class="badge badge-blue" style="margin-right:6px;">Exam</span>${ui.escapeHtml(q)}</li>`).join('')}
-                ${(chapter.practiceQuestions || []).map((q) => `<li><span class="badge badge-green" style="margin-right:6px;">Practice</span>${ui.escapeHtml(q)}</li>`).join('')}
+                ${(chapter.examQuestions || []).map((q) => `<li><span class="badge badge-blue" style="margin-right:6px;">${isTa ? 'தேர்வு' : 'Exam'}</span>${ui.escapeHtml(q)}</li>`).join('')}
+                ${(chapter.practiceQuestions || []).map((q) => `<li><span class="badge badge-green" style="margin-right:6px;">${isTa ? 'பயிற்சி' : 'Practice'}</span>${ui.escapeHtml(q)}</li>`).join('')}
               </ul>
             </div>`
           : ''}
@@ -311,7 +308,7 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const booksEl = document.getElementById('drawerBooksLink');
 
     if (badgeEl) badgeEl.textContent = `${subj.level || 'Core'} • ${subj.semester || subj.yearLabel || ''}`;
-    if (titleEl) titleEl.textContent = lang === 'ta' && subj.name_ta ? `${subj.name_ta} (${subj.name})` : subj.name;
+    if (titleEl) titleEl.textContent = lang === 'ta' && subj.name_ta ? subj.name_ta : subj.name;
 
     const chapterPillsHtml = chapters.length
       ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
@@ -330,21 +327,21 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const displayCode = (curriculumRow && curriculumRow.subject_code) || subj.subject_code || subj.subjectCode || '';
     const syllabusSourceUrl = (curriculumRow && curriculumRow.source_url) || subj.source_url || '';
     const verificationBadge = curriculumRow
-      ? `<span class="badge ${curriculumRow.verification_status === 'verified' ? 'badge-green' : 'badge-amber'}">${curriculumRow.verification_status === 'verified' ? 'Verified University Syllabus' : 'Syllabus Pending Review'}</span>`
-      : '<span class="badge badge-blue">General Curriculum Reference</span>';
+      ? `<span class="badge ${curriculumRow.verification_status === 'verified' ? 'badge-green' : 'badge-amber'}">${ui.escapeHtml(curriculumRow.verification_status === 'verified' ? (lang === 'ta' ? 'சரிபார்க்கப்பட்ட பல்கலைக்கழகப் பாடத்திட்டம்' : 'Verified University Syllabus') : (lang === 'ta' ? 'பாடத்திட்டம் மதிப்பாய்வில் உள்ளது' : 'Syllabus Pending Review'))}</span>`
+      : `<span class="badge badge-blue">${ui.escapeHtml(lang === 'ta' ? 'பொது பாடத்திட்டக் குறிப்பு' : 'General Curriculum Reference')}</span>`;
 
     if (bodyEl) {
       bodyEl.innerHTML = `
         <div class="drawer-section">
           <h4>${lang === 'ta' ? 'பாட அறிமுகம்' : 'Subject Introduction'}</h4>
           <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-            ${displayCode ? `<span class="badge badge-indigo">Code: ${ui.escapeHtml(displayCode)}</span>` : ''}
+            ${displayCode ? `<span class="badge badge-indigo">${ui.escapeHtml(lang === 'ta' ? 'குறியீடு:' : 'Code:')} ${ui.escapeHtml(displayCode)}</span>` : ''}
             ${verificationBadge}
-            ${syllabusSourceUrl ? `<a href="${ui.escapeHtml(syllabusSourceUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-blue">Official Syllabus Source ↗</a>` : ''}
-            <a href="exam-preparation.html?subject=${encodeURIComponent(subj.id)}" class="badge badge-amber">Model &amp; PYQ Papers →</a>
+            ${syllabusSourceUrl ? `<a href="${ui.escapeHtml(syllabusSourceUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-blue">${ui.escapeHtml(lang === 'ta' ? 'அதிகாரப்பூர்வ பாடத்திட்ட இணைப்பு ↗' : 'Official Syllabus Source ↗')}</a>` : ''}
+            <a href="exam-preparation.html?subject=${encodeURIComponent(subj.id)}" class="badge badge-amber">${ui.escapeHtml(lang === 'ta' ? 'மாதிரி & முந்தைய வினாத்தாள்கள் →' : 'Model & PYQ Papers →')}</a>
           </div>
           <p style="font-size:13.5px; line-height:1.6;">${ui.escapeHtml(introText)}</p>
-          ${curriculumRow && curriculumRow.syllabus_summary_en ? `<p style="font-size:13px; margin-top:8px; color:var(--text-secondary);"><strong>University Syllabus Summary:</strong> ${ui.escapeHtml(lang === 'ta' && curriculumRow.syllabus_summary_ta ? curriculumRow.syllabus_summary_ta : curriculumRow.syllabus_summary_en)}</p>` : ''}
+          ${curriculumRow && curriculumRow.syllabus_summary_en ? `<p style="font-size:13px; margin-top:8px; color:var(--text-secondary);"><strong>${ui.escapeHtml(lang === 'ta' ? 'பல்கலைக்கழகப் பாடத்திட்டச் சுருக்கம்:' : 'University Syllabus Summary:')}</strong> ${ui.escapeHtml(lang === 'ta' && curriculumRow.syllabus_summary_ta ? curriculumRow.syllabus_summary_ta : curriculumRow.syllabus_summary_en)}</p>` : ''}
         </div>
         <div class="drawer-section">
           <h4>${lang === 'ta' ? 'பாடப் பிரிவுகள் & அத்தியாயங்கள்' : 'Unit-Wise Syllabus & Chapters'}</h4>

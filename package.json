@@ -13,7 +13,7 @@
     "check:env": "node server/scripts/check-env.js",
     "check:env:strict": "node server/scripts/check-env.js --strict",
     "lint": "node server/scripts/lint.js",
-    "test": "node --test tests/phase3.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6-backend.test.mjs tests/add-only-expansion.test.mjs"
+    "test": "node --test tests/phase3.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6-backend.test.mjs tests/add-only-expansion.test.mjs tests/bilingual-language.test.mjs"
   },
   "engines": {
     "node": ">=22.0.0"

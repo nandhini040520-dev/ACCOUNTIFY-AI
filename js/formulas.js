@@ -33,12 +33,17 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     return i18n ? i18n.getLanguage() : 'en';
   }
 
+  function t(key, fallback) {
+    return i18n ? i18n.t(key, fallback) : (fallback || key);
+  }
+
   function populateCategoryDropdown() {
+    const lang = getLang();
     const subSel = document.getElementById('formulaSubjectFilter');
     if (subSel) {
       const prevSub = filters.subject || 'all';
-      subSel.innerHTML = `<option value="all">All Subjects</option>${allSubjects
-        .map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.name)}</option>`)
+      subSel.innerHTML = `<option value="all">${ui.escapeHtml(t('formula.all_subjects', 'All Subjects'))}</option>${allSubjects
+        .map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(lang === 'ta' && s.name_ta ? s.name_ta : s.name)}</option>`)
         .join('')}`;
       subSel.value = prevSub;
     }
@@ -46,9 +51,15 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const unitSel = document.getElementById('formulaUnitFilter');
     if (unitSel) {
       const prevUnit = filters.unit || 'all';
-      const units = Array.from(new Set(allFormulas.map((f) => f.unit_label).filter(Boolean))).sort();
-      unitSel.innerHTML = `<option value="all">All Units</option>${units
-        .map((u) => `<option value="${ui.escapeHtml(u)}">${ui.escapeHtml(u)}</option>`)
+      const unitMap = new Map();
+      allFormulas.forEach((f) => {
+        if (f.unit_label && !unitMap.has(f.unit_label)) {
+          unitMap.set(f.unit_label, (lang === 'ta' && f.unit_label_ta) ? f.unit_label_ta : f.unit_label);
+        }
+      });
+      const units = Array.from(unitMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      unitSel.innerHTML = `<option value="all">${ui.escapeHtml(t('formula.all_units', 'All Units'))}</option>${units
+        .map(([val, label]) => `<option value="${ui.escapeHtml(val)}">${ui.escapeHtml(label)}</option>`)
         .join('')}`;
       unitSel.value = prevUnit;
     }
@@ -56,9 +67,16 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const chapSel = document.getElementById('formulaChapterFilter');
     if (chapSel) {
       const prevChap = filters.chapter || 'all';
-      const chaps = Array.from(new Set(allFormulas.map((f) => f.chapter_name || f.topic).filter(Boolean))).sort();
-      chapSel.innerHTML = `<option value="all">All Chapters / Topics</option>${chaps
-        .map((c) => `<option value="${ui.escapeHtml(c)}">${ui.escapeHtml(c)}</option>`)
+      const chapMap = new Map();
+      allFormulas.forEach((f) => {
+        const key = f.chapter_name || f.topic;
+        if (key && !chapMap.has(key)) {
+          chapMap.set(key, (lang === 'ta' && f.chapter_name_ta) ? f.chapter_name_ta : key);
+        }
+      });
+      const chaps = Array.from(chapMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      chapSel.innerHTML = `<option value="all">${ui.escapeHtml(t('formula.all_chapters', 'All Chapters / Topics'))}</option>${chaps
+        .map(([val, label]) => `<option value="${ui.escapeHtml(val)}">${ui.escapeHtml(label)}</option>`)
         .join('')}`;
       chapSel.value = prevChap;
     }
@@ -67,17 +85,18 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     if (!sel) return;
 
     const current = filters.category || 'all';
-    const seen = {};
-    const categories = [];
+    const catMap = new Map();
     allFormulas.forEach((f) => {
-      if (f.category && !seen[f.category]) {
-        seen[f.category] = true;
-        categories.push(f.category);
+      if (f.category && !catMap.has(f.category)) {
+        catMap.set(f.category, (lang === 'ta' && f.category_ta) ? f.category_ta : f.category);
       }
     });
 
-    sel.innerHTML = `<option value="all">All ${allFormulas.length} Accounting Methods &amp; Formulas</option>${categories
-      .map((cat) => `<option value="${ui.escapeHtml(cat)}">${ui.escapeHtml(cat)}</option>`)
+    const allMethodsLabel = lang === 'ta'
+      ? `அனைத்து ${allFormulas.length} கணக்கியல் முறைகள் & சூத்திரங்கள்`
+      : `All ${allFormulas.length} Accounting Methods & Formulas`;
+    sel.innerHTML = `<option value="all">${ui.escapeHtml(allMethodsLabel)}</option>${Array.from(catMap.entries())
+      .map(([cat, label]) => `<option value="${ui.escapeHtml(cat)}">${ui.escapeHtml(label)}</option>`)
       .join('')}`;
     sel.value = current;
   }
@@ -134,67 +153,78 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     grid.innerHTML = filtered.map((f) => {
       const locked = Boolean(f.is_premium) && !hasPremiumAccess(authCtx);
       const titlePrimary = lang === 'ta' && f.name_ta ? f.name_ta : (f.name_en || '');
-      const titleSecondary = lang === 'ta' ? (f.name_en || '') : (f.name_ta || '');
+      const categoryLabel = lang === 'ta' && f.category_ta ? f.category_ta : (f.category || t('formula.method_fallback', 'Accounting Method'));
+      const unitLabel = lang === 'ta' && f.unit_label_ta ? f.unit_label_ta : (f.unit_label || '');
+      const chapterLabel = lang === 'ta' && f.chapter_name_ta ? f.chapter_name_ta : (f.chapter_name || '');
       const whenToUse = lang === 'ta' && f.when_to_use_ta ? f.when_to_use_ta : (f.when_to_use_en || '');
       const explanation = lang === 'ta' && f.explanation_ta ? f.explanation_ta : (f.explanation_en || '');
       const practical = lang === 'ta' && f.practical_example_ta ? f.practical_example_ta : (f.practical_example_en || '');
       const mistakes = lang === 'ta' && f.common_mistakes_ta ? f.common_mistakes_ta : (f.common_mistakes_en || '');
-      const variables = Array.isArray(f.variables_json) ? f.variables_json : [];
-      const steps = Array.isArray(f.steps_json) ? f.steps_json : [];
+      const variables = (lang === 'ta' && Array.isArray(f.variables_ta_json) && f.variables_ta_json.length)
+        ? f.variables_ta_json
+        : (Array.isArray(f.variables_json) ? f.variables_json : []);
+      const steps = (lang === 'ta' && Array.isArray(f.steps_ta_json) && f.steps_ta_json.length)
+        ? f.steps_ta_json
+        : (Array.isArray(f.steps_json) ? f.steps_json : []);
+      const workedExample = (lang === 'ta' && f.worked_example_ta) ? f.worked_example_ta : (f.worked_example || '');
+      const practiceQuestion = (lang === 'ta' && f.practice_question_ta) ? f.practice_question_ta : (f.practice_question || '');
+      const finalAnswerText = (lang === 'ta' && f.final_answer_text_ta)
+        ? f.final_answer_text_ta
+        : (f.final_answer_text || `${f.practice_answer} ${f.practice_unit || ''}`);
+      const practiceSolution = (lang === 'ta' && f.practice_solution_ta) ? f.practice_solution_ta : (f.practice_solution || '');
       const fb = feedbackState[f.id] || null;
       const showSol = Boolean(revealedSolutionIds[f.id]) || Boolean(fb && fb.ok);
 
-      const aiPracticeHref = `practice-panel.html?subject=${encodeURIComponent(f.subject_id || 'financial-accounting')}&question=${encodeURIComponent(f.practice_question || '')}`;
+      const aiPracticeHref = `practice-panel.html?subject=${encodeURIComponent(f.subject_id || 'financial-accounting')}&question=${encodeURIComponent(practiceQuestion || '')}`;
 
       return `
         <article class="card" style="display:flex; flex-direction:column; gap:12px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <div>
               <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-                <span class="badge badge-blue">${ui.escapeHtml(f.category || 'Accounting Method')}</span>
-                ${f.unit_label ? `<span class="badge badge-indigo">${ui.escapeHtml(f.unit_label)}</span>` : ''}
-                ${f.chapter_name ? `<span class="badge">${ui.escapeHtml(f.chapter_name)}</span>` : ''}
+                <span class="badge badge-blue">${ui.escapeHtml(categoryLabel)}</span>
+                ${unitLabel ? `<span class="badge badge-indigo">${ui.escapeHtml(unitLabel)}</span>` : ''}
+                ${chapterLabel ? `<span class="badge">${ui.escapeHtml(chapterLabel)}</span>` : ''}
               </div>
               <h2 style="font-size:16.5px; font-weight:750;">${ui.escapeHtml(titlePrimary)}</h2>
-              ${titleSecondary ? `<p style="font-size:12.5px; color:var(--brand-accent); margin-top:2px;">${ui.escapeHtml(titleSecondary)}</p>` : ''}
             </div>
-            ${locked ? '<span class="badge badge-amber">Pro</span>' : '<span class="badge badge-green">10-Point Guide</span>'}
+            ${locked ? `<span class="badge badge-amber">${ui.escapeHtml(t('formula.pro_badge', 'Pro'))}</span>` : `<span class="badge badge-green">${ui.escapeHtml(t('formula.ten_point_guide', '10-Point Guide'))}</span>`}
           </div>
 
           <div class="drawer-formula" style="font-family:ui-monospace,Consolas,monospace; font-size:13px;">${ui.escapeHtml(f.expression || '')}</div>
 
           ${variables.length
-            ? `<div><div class="text-dim" style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">Variables Meaning</div><ul class="drawer-list">${variables.map((v) => `<li><strong>${ui.escapeHtml(v.symbol)}:</strong> ${ui.escapeHtml(v.meaning)}</li>`).join('')}</ul></div>`
+            ? `<div><div class="text-dim" style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">${ui.escapeHtml(t('formula.variables_meaning', 'Variables Meaning'))}</div><ul class="drawer-list">${variables.map((v) => `<li><strong>${ui.escapeHtml(v.symbol)}:</strong> ${ui.escapeHtml(v.meaning)}</li>`).join('')}</ul></div>`
             : ''}
 
-          ${whenToUse ? `<div style="font-size:13px;"><strong>When to Use:</strong> <span class="text-muted">${ui.escapeHtml(whenToUse)}</span></div>` : ''}
+          ${whenToUse ? `<div style="font-size:13px;"><strong>${ui.escapeHtml(t('formula.when_to_use', 'When to Use'))}:</strong> <span class="text-muted">${ui.escapeHtml(whenToUse)}</span></div>` : ''}
 
           <div>
-            <div class="text-dim" style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">Step-by-Step Method</div>
+            <div class="text-dim" style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">${ui.escapeHtml(t('formula.step_by_step', 'Step-by-Step Method'))}</div>
             ${explanation ? `<p class="text-muted" style="font-size:13px; margin-bottom:6px;">${ui.escapeHtml(explanation)}</p>` : ''}
             ${steps.length ? `<ol style="padding-left:18px; font-size:12.8px; color:var(--text-secondary); display:flex; flex-direction:column; gap:3px;">${steps.map((s) => `<li>${ui.escapeHtml(s)}</li>`).join('')}</ol>` : ''}
           </div>
 
-          ${f.worked_example ? `<div style="background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:10px 12px; font-size:13px;"><strong style="color:var(--brand-accent);">Solved Example:</strong> ${ui.escapeHtml(f.worked_example)}</div>` : ''}
+          ${workedExample ? `<div style="background:var(--bg-muted-panel); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:10px 12px; font-size:13px;"><strong style="color:var(--brand-accent);">${ui.escapeHtml(t('formula.solved_example', 'Solved Example'))}:</strong> ${ui.escapeHtml(workedExample)}</div>` : ''}
 
-          ${practical ? `<div style="font-size:12.8px;"><strong>Practical Example:</strong> <span class="text-muted">${ui.escapeHtml(practical)}</span></div>` : ''}
-          ${mistakes ? `<div style="font-size:12.8px; background:rgba(245,158,11,0.08); border-left:3px solid var(--warning); padding:8px 10px; border-radius:4px;"><strong style="color:var(--warning);">Common Mistake to Avoid:</strong> <span class="text-muted">${ui.escapeHtml(mistakes)}</span></div>` : ''}
+          ${practical ? `<div style="font-size:12.8px;"><strong>${ui.escapeHtml(t('formula.practical_example', 'Practical Example'))}:</strong> <span class="text-muted">${ui.escapeHtml(practical)}</span></div>` : ''}
+          ${mistakes ? `<div style="font-size:12.8px; background:rgba(245,158,11,0.08); border-left:3px solid var(--warning); padding:8px 10px; border-radius:4px;"><strong style="color:var(--warning);">${ui.escapeHtml(t('formula.common_mistake', 'Common Mistake to Avoid'))}:</strong> <span class="text-muted">${ui.escapeHtml(mistakes)}</span></div>` : ''}
 
-          ${f.practice_question && !locked
+          ${practiceQuestion && !locked
             ? `<div style="border-top:1px solid var(--border-subtle); padding-top:12px;">
-                <div class="text-dim" style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">Practice Question</div>
-                <p style="font-size:13px; margin-bottom:8px;">${ui.escapeHtml(f.practice_question)}</p>
+                <div class="text-dim" style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">${ui.escapeHtml(t('formula.practice_question', 'Practice Question'))}</div>
+                <p style="font-size:13px; margin-bottom:8px;">${ui.escapeHtml(practiceQuestion)}</p>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                  <input type="number" step="any" class="form-control" style="max-width:170px;" placeholder="Answer (${ui.escapeHtml(f.practice_unit || 'value')})" id="formulaInput-${ui.escapeHtml(f.id)}">
-                  <button type="button" class="btn btn-primary btn-sm" data-check-formula="${ui.escapeHtml(f.id)}">Check Answer</button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-toggle-solution="${ui.escapeHtml(f.id)}">${showSol ? 'Hide Solution' : 'Show Solution'}</button>
-                  <a href="${ui.escapeHtml(aiPracticeHref)}" class="btn btn-secondary btn-sm">Evaluate in AI Panel →</a>
+                  <input type="number" step="any" class="form-control" style="max-width:170px;" placeholder="${ui.escapeHtml(t('formula.answer_placeholder', 'Answer'))} (${ui.escapeHtml(f.practice_unit || t('formula.value_unit', 'value'))})" id="formulaInput-${ui.escapeHtml(f.id)}">
+                  <button type="button" class="btn btn-primary btn-sm" data-check-formula="${ui.escapeHtml(f.id)}">${ui.escapeHtml(t('formula.check_answer', 'Check Answer'))}</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-toggle-solution="${ui.escapeHtml(f.id)}">${ui.escapeHtml(showSol ? t('formula.hide_solution', 'Hide Solution') : t('formula.show_solution', 'Show Solution'))}</button>
+                  <a href="${ui.escapeHtml(aiPracticeHref)}" class="btn btn-secondary btn-sm">${ui.escapeHtml(t('formula.eval_ai_panel', 'Evaluate in AI Panel'))} →</a>
                 </div>
                 ${fb ? `<p style="font-size:12.5px; margin-top:8px; font-weight:600; color:${fb.ok ? 'var(--success)' : 'var(--danger)'};">${ui.escapeHtml(fb.text)}</p>` : ''}
                 ${showSol
                   ? `<div style="margin-top:10px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.28); border-radius:var(--radius-sm); padding:10px 12px; font-size:12.8px;">
-                      <div><strong style="color:var(--success);">Final Answer:</strong> ${ui.escapeHtml(f.final_answer_text || `${f.practice_answer} ${f.practice_unit || ''}`)}</div>
-                      <div style="margin-top:4px;" class="text-muted"><strong>Working Solution:</strong> ${ui.escapeHtml(f.practice_solution || '')}</div>
+                      <div><strong style="color:var(--success);">${ui.escapeHtml(t('formula.final_answer', 'Final Answer'))}:</strong> ${ui.escapeHtml(finalAnswerText)}</div>
+                      <div style="margin-top:4px;" class="text-muted"><strong>${ui.escapeHtml(t('formula.working_solution', 'Working Solution'))}:</strong> ${ui.escapeHtml(practiceSolution)}</div>
                     </div>`
                   : ''}
               </div>`
@@ -252,22 +282,35 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
     const userVal = Number(input.value);
     const expected = Number(f.practice_answer);
     if (Number.isNaN(userVal) || input.value.trim() === '') {
-      feedbackState[formulaId] = { ok: false, text: 'Please enter a numeric answer before checking.' };
+      feedbackState[formulaId] = {
+        ok: false,
+        text: getLang() === 'ta'
+          ? 'சரிபார்ப்பதற்கு முன் எண் மதிப்பில் விடையை உள்ளிடவும்.'
+          : 'Please enter a numeric answer before checking.'
+      };
       renderFormulas();
       return;
     }
 
+    const lang = getLang();
+    const expectedAnsText = (lang === 'ta' && f.final_answer_text_ta)
+      ? f.final_answer_text_ta
+      : (f.final_answer_text || `${expected} ${f.practice_unit || ''}`);
     const diff = Math.abs(userVal - expected);
     if (diff <= 0.5) {
       feedbackState[formulaId] = {
         ok: true,
-        text: `Correct! Expected: ${f.final_answer_text || `${expected} ${f.practice_unit || ''}`}`
+        text: lang === 'ta'
+          ? `சரி! எதிர்பார்க்கப்படும் விடை: ${expectedAnsText}`
+          : `Correct! Expected: ${expectedAnsText}`
       };
       revealedSolutionIds[formulaId] = true;
     } else {
       feedbackState[formulaId] = {
         ok: false,
-        text: `Not quite (${userVal}). Review the complete working solution below or open AI Practice Panel.`
+        text: lang === 'ta'
+          ? `சரியாகவில்லை (${userVal}). கீழே உள்ள முழுமையான தீர்வைச் சரிபார்க்கவும் அல்லது AI பயிற்சிப் பலகத்தில் சரிபார்க்கவும்.`
+          : `Not quite (${userVal}). Review the complete working solution below or open AI Practice Panel.`
       };
       revealedSolutionIds[formulaId] = true;
     }
@@ -316,7 +359,10 @@ import { mountCurriculumSelector } from './curriculum-selector.js';
       }
     });
 
-    window.addEventListener('accountify:language-changed', renderFormulas);
+    window.addEventListener('accountify:language-changed', () => {
+      populateCategoryDropdown();
+      renderFormulas();
+    });
     window.addEventListener('beforeunload', () => {
       if (realtimeCleanup) realtimeCleanup();
     });
